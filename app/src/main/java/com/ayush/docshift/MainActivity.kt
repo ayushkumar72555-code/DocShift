@@ -1,8 +1,11 @@
 package com.ayush.docshift
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -12,10 +15,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.with
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.ayush.docshift.ui.screen.*
 import androidx.compose.ui.platform.LocalContext
 import com.ayush.docshift.ui.theme.DocShiftTheme
@@ -27,9 +36,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         viewModel.initialize(this, intent)
 
+        val appearance = getSharedPreferences("docshift_appearance", MODE_PRIVATE)
         setContent {
-            DocShiftTheme {
-                Surface(color = MaterialTheme.colorScheme.background) {
+            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", false)) }
+            SideEffect {
+                val bars = if (darkMode) SystemBarStyle.dark(Color.TRANSPARENT)
+                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+
+            DocShiftTheme(darkMode = darkMode) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val uiState by viewModel.uiState.collectAsState()
                     val screen = uiState.screen
 
@@ -66,7 +83,14 @@ class MainActivity : ComponentActivity() {
                                     onFinish = { viewModel.finishTutorial(this@MainActivity) }
                                 )
 
-                                Screen.Home -> HomeScreen(onSelect = viewModel::selectFromHome)
+                                Screen.Home -> HomeScreen(
+                                    darkMode = darkMode,
+                                    onDarkModeChange = { enabled ->
+                                        darkMode = enabled
+                                        appearance.edit().putBoolean("dark_mode", enabled).apply()
+                                    },
+                                    onSelect = viewModel::selectFromHome
+                                )
 
                                 Screen.DocSafe -> DocSafeScreen(
                                     context = LocalContext.current,

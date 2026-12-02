@@ -4,16 +4,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun HomeScreen(onSelect: (Screen) -> Unit) {
+fun HomeScreen(
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    onSelect: (Screen) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val tiles = listOf(
         Triple("Vault", "Keep private copies of files on this device.", Screen.DocSafe),
@@ -35,12 +42,29 @@ fun HomeScreen(onSelect: (Screen) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "DocShift",
-                color = colors.primary,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "DocShift",
+                    modifier = Modifier.weight(1f),
+                    color = colors.primary,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .toggleable(darkMode, role = Role.Switch, onValueChange = onDarkModeChange),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Dark mode", style = MaterialTheme.typography.labelMedium)
+                    Switch(checked = darkMode, onCheckedChange = null)
+                }
+            }
             Text(
                 "Simple, private tools for images and PDFs.",
                 style = MaterialTheme.typography.bodyLarge,
