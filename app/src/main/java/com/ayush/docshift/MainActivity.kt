@@ -35,7 +35,6 @@ import com.ayush.docshift.ui.screen.ResizeScreen
 import com.ayush.docshift.ui.screen.Screen
 import com.ayush.docshift.ui.screen.SharedActionChooserScreen
 import com.ayush.docshift.ui.screen.TutorialScreen
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ayush.docshift.ui.theme.DocShiftTheme
@@ -104,10 +103,11 @@ class MainActivity : ComponentActivity() {
                                     onSelect = viewModel::selectFromHome
                                 )
 
-                                Screen.DocSafe -> DocSafeScreen(
-                                    context = LocalContext.current,
-                                    onBack = viewModel::goHome
-                                )
+                                Screen.DocSafe -> {
+                                    if (screen == Screen.DocSafe) {
+                                        DocSafeScreen(context = this@MainActivity, onBack = viewModel::goHome)
+                                    }
+                                }
 
                                 Screen.Compress -> CompressScreen(
                                     contentResolver = contentResolver,

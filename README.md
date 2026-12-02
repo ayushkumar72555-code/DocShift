@@ -33,7 +33,8 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 ### Vault
 - Import, preview, search, open, share, and delete local copies of files
 - Copies are stored in the app’s private storage and excluded from Android cloud backup and device transfer
-- Anyone who can open DocShift can view these copies
+- Opening Vault requires Android biometric authentication or the phone’s PIN, pattern, or password. Set a screen lock on your phone before opening Vault.
+- Vault locks when you leave the app by default. Change this inside Vault or tap the lock icon to lock immediately. Leaving the Vault screen ends the session.
 
 ### Home Screen
 The main tools are presented as tiles for faster access:

@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +47,8 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocSafeScreen(context: Context, onBack: () -> Unit) {
+fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
+    val lock = rememberVaultLock(context)
     var documents by remember { mutableStateOf<List<SafeDocument>>(emptyList()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -52,16 +56,18 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     var selectedCategory by remember { mutableStateOf("All") }
     val scope = rememberCoroutineScope()
 
-    fun refresh() {
-        scope.launch {
+    LaunchedEffect(lock.unlocked) {
+        if (lock.unlocked) {
             isLoading = true
-            documents = withContext(Dispatchers.IO) { DocSafeStore.list(context) }
-            isLoading = false
+            try {
+                documents = withContext(Dispatchers.IO) { DocSafeStore.list(context) }
+            } finally {
+                isLoading = false
+            }
+        } else {
+            documents = emptyList()
+            errorMessage = null
         }
-    }
-
-    LaunchedEffect(Unit) {
-        refresh()
     }
 
     val picker = rememberLauncherForActivityResult(
@@ -102,6 +108,34 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
         }
     }
 
+    // Keep the picker registered while locked so returning from Android's file picker
+    // still completes the import that the user started in an authenticated session.
+    if (!lock.unlocked) {
+        Scaffold(topBar = {
+            TopAppBar(
+                title = { Text("Vault") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Default.Lock, contentDescription = null)
+                    Text("Vault is locked", style = MaterialTheme.typography.titleLarge)
+                    Text(lock.message ?: "Use your biometrics or phone screen lock to view your files.")
+                    Button(onClick = lock::authenticate, enabled = !lock.authenticating) { Text("Unlock Vault") }
+                }
+            }
+        }
+        return
+    }
+
     fun launchPicker() {
         picker.launch(arrayOf("*/*"))
     }
@@ -120,7 +154,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Private Files") },
+                title = { Text("Vault") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -129,7 +163,11 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
                         )
                     }
                 },
-                actions = {}
+                actions = {
+                    IconButton(onClick = lock::lock) {
+                        Icon(Icons.Default.Lock, contentDescription = "Lock Vault now")
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -149,11 +187,14 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            Text(
-                "Files are stored inside DocShift. Anyone who can open the app can view them.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Lock when leaving the app", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = lock.lockOnBackground,
+                    onCheckedChange = lock::changeBackgroundLock,
+                    modifier = Modifier.semantics { contentDescription = "Lock when leaving the app" }
+                )
+            }
             Spacer(Modifier.height(14.dp))
             DocSafePrivacyBadge()
             Spacer(Modifier.height(12.dp))
@@ -279,7 +320,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
-            title = { Text("Private Files") },
+            title = { Text("Vault") },
             text = { Text(message) },
             confirmButton = {
                 TextButton(onClick = { errorMessage = null }) { Text("OK") }
