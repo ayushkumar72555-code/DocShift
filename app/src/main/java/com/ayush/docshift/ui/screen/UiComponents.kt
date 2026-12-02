@@ -1,5 +1,6 @@
 package com.ayush.docshift.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -28,9 +29,9 @@ fun DocShiftScaffold(
 
 @Composable
 fun DocShiftHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null) {
-    Surface(tonalElevation = 1.dp, shadowElevation = 1.dp) {
+    Surface(color = MaterialTheme.colorScheme.background) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onBack != null) {
@@ -40,7 +41,7 @@ fun DocShiftHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)
                 Spacer(Modifier.width(8.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 if (subtitle != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -54,6 +55,7 @@ fun DocShiftHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)
 fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         shape = MaterialTheme.shapes.large
     ) {
@@ -70,6 +72,7 @@ fun PrimaryAction(text: String, enabled: Boolean = true, modifier: Modifier = Mo
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
@@ -80,6 +83,7 @@ fun SecondaryAction(text: String, enabled: Boolean = true, modifier: Modifier = 
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }

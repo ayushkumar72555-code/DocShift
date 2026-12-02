@@ -125,6 +125,9 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = ::launchPicker,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = MaterialTheme.shapes.medium,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text("Add files") }
             )
@@ -320,7 +323,9 @@ private fun DocSafeTile(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .clickable(onClick = onOpen),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
         Column {
             Box(
