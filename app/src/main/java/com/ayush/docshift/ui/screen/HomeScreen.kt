@@ -16,9 +16,19 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.res.painterResource
+import com.ayush.docshift.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+private data class ToolTile(
+    val title: String,
+    val description: String,
+    val screen: Screen,
+    @DrawableRes val icon: Int
+)
 
 @Composable
 fun HomeScreen(
@@ -28,12 +38,12 @@ fun HomeScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val tiles = listOf(
-        Triple("Vault", "Keep private copies of files on this device.", Screen.DocSafe),
-        Triple("Reduce Image Size", "Compress images to a target file size.", Screen.Compress),
-        Triple("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize),
-        Triple("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress),
-        Triple("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf),
-        Triple("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage)
+        ToolTile("Vault", "Keep private copies of files on this device.", Screen.DocSafe, R.drawable.ic_tile_vault),
+        ToolTile("Reduce Image Size", "Compress images to a target file size.", Screen.Compress, R.drawable.ic_tile_compress_image),
+        ToolTile("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize, R.drawable.ic_tile_resize),
+        ToolTile("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress, R.drawable.ic_tile_compress_pdf),
+        ToolTile("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf, R.drawable.ic_tile_image_to_pdf),
+        ToolTile("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage, R.drawable.ic_tile_pdf_to_image)
     )
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
@@ -97,7 +107,7 @@ fun HomeScreen(
                             Modifier.fillMaxWidth().heightIn(min = minimumRowHeight).height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            row.forEach { (title, description, screen) ->
+                            row.forEach { (title, description, screen, icon) ->
                                 Card(
                                     onClick = { onSelect(screen) },
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -130,6 +140,12 @@ fun HomeScreen(
                                             .padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                                     ) {
+                                        Icon(
+                                            painter = painterResource(icon),
+                                            contentDescription = null,
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(32.dp)
+                                        )
                                         Text(
                                             title,
                                             color = colors.primary,
