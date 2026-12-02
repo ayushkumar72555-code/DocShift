@@ -62,7 +62,9 @@ fun PdfToImageScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        DocShiftScaffold("PDF to image", "Export pages as image files", onBack) {
+        DocShiftScaffold("Extract PDF pages", "High-fidelity page extractor", onBack) {
+            ToolIntro("MULTI-PAGE RASTERIZER", "Export PDF to images", "Choose your page range, image format and resolution before extracting.")
+            PrivacyBadge()
             SectionCard("Document") {
                 if (selectedPdf == null) {
                     Text("Choose a PDF to convert.", color = MaterialTheme.colorScheme.onSurfaceVariant)

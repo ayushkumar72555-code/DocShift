@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MoreVert
@@ -118,9 +119,18 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            Box(Modifier.statusBarsPadding()) {
-                DocShiftHeader("Vault", onBack = onBack)
-            }
+            TopAppBar(
+                title = { Text("Private Files") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                },
+                actions = {}
+            )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -137,7 +147,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp, vertical = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Text(
                 "Files are stored inside DocShift. Anyone who can open the app can view them.",
@@ -223,7 +233,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
 
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(148.dp),
+                        columns = GridCells.Fixed(2),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
@@ -269,7 +279,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
-            title = { Text("Vault") },
+            title = { Text("Private Files") },
             text = { Text(message) },
             confirmButton = {
                 TextButton(onClick = { errorMessage = null }) { Text("OK") }

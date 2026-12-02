@@ -7,12 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.PhotoSizeSelectSmall
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.*
@@ -22,26 +16,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-private data class HomeTool(
-    val title: String,
-    val description: String,
-    val screen: Screen,
-    val icon: ImageVector
-)
-
-private val tiles = listOf(
-    HomeTool("Vault", "Keep private copies of files on this device.", Screen.DocSafe, Icons.Filled.Folder),
-    HomeTool("Reduce Image Size", "Compress images to a target file size.", Screen.Compress, Icons.Filled.PhotoSizeSelectSmall),
-    HomeTool("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize, Icons.Filled.Straighten),
-    HomeTool("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress, Icons.Filled.Compress),
-    HomeTool("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf, Icons.Filled.PictureAsPdf),
-    HomeTool("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage, Icons.Filled.PhotoLibrary)
-)
 
 @Composable
 fun HomeScreen(
@@ -50,6 +27,14 @@ fun HomeScreen(
     onSelect: (Screen) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val tiles = listOf(
+        Triple("Vault", "Keep private copies of files on this device.", Screen.DocSafe),
+        Triple("Reduce Image Size", "Compress images to a target file size.", Screen.Compress),
+        Triple("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize),
+        Triple("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress),
+        Triple("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf),
+        Triple("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage)
+    )
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
         val glow = colors.primary.copy(alpha = if (darkMode) 0.36f else 0.22f)
@@ -69,25 +54,32 @@ fun HomeScreen(
                 .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "DocShift",
-                    modifier = Modifier.weight(1f),
-                    color = colors.primary,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = { onDarkModeChange(!darkMode) }) {
-                    Icon(
-                        imageVector = if (darkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                        contentDescription = if (darkMode) "Switch to light mode" else "Switch to dark mode",
-                        tint = colors.primary
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "DocShift",
+                        modifier = Modifier.weight(1f),
+                        color = colors.primary,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
                     )
+                    IconButton(onClick = { onDarkModeChange(!darkMode) }) {
+                        Icon(
+                            imageVector = if (darkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                            contentDescription = if (darkMode) "Switch to light mode" else "Switch to dark mode",
+                            tint = colors.primary
+                        )
+                    }
                 }
+                Text(
+                    "Simple, private tools for images and PDFs.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant
+                )
             }
 
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -105,8 +97,7 @@ fun HomeScreen(
                             Modifier.fillMaxWidth().heightIn(min = minimumRowHeight).height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            row.forEach { (title, description, screen, icon) ->
-                                val featured = screen == Screen.DocSafe
+                            row.forEach { (title, description, screen) ->
                                 Card(
                                     onClick = { onSelect(screen) },
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -131,33 +122,21 @@ fun HomeScreen(
                                             .background(
                                                 Brush.verticalGradient(
                                                     listOf(
-                                                        if (featured) colors.primaryContainer.copy(alpha = 0.92f)
-                                                        else colors.surfaceBright.copy(alpha = 0.67f),
+                                                        colors.surfaceBright.copy(alpha = 0.67f),
                                                         colors.surface.copy(alpha = 0.42f)
                                                     )
                                                 )
                                             )
                                             .padding(16.dp),
-                                        verticalArrangement = Arrangement.SpaceBetween
+                                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                                     ) {
-                                        Box(
-                                            Modifier.size(40.dp).background(colors.primaryContainer, MaterialTheme.shapes.small),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(icon, contentDescription = null, tint = colors.onPrimaryContainer)
-                                        }
-                                        Column(
-                                            Modifier.padding(top = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                title,
-                                                color = colors.primary,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                        }
+                                        Text(
+                                            title,
+                                            color = colors.primary,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                     }
                                 }
                             }
