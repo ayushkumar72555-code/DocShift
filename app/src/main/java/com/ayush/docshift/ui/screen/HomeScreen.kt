@@ -1,5 +1,15 @@
 package com.ayush.docshift.ui.screen
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,12 +87,26 @@ fun HomeScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    IconButton(onClick = { onDarkModeChange(!darkMode) }) {
-                        Icon(
-                            imageVector = if (darkMode) Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                            contentDescription = if (darkMode) "Switch to light mode" else "Switch to dark mode",
-                            tint = colors.primary
-                        )
+                    val moonAlpha by animateFloatAsState(
+                        if (darkMode) 1f else 0f, tween(180), label = "Theme icon"
+                    )
+                    val action = if (darkMode) "Switch to light mode" else "Switch to dark mode"
+                    IconButton(
+                        onClick = { onDarkModeChange(!darkMode) },
+                        modifier = Modifier.semantics { contentDescription = action }
+                    ) {
+                        Box {
+                            Icon(Icons.Filled.LightMode, null, tint = colors.primary,
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = 1f - moonAlpha
+                                    rotationZ = -15f * moonAlpha
+                                })
+                            Icon(Icons.Filled.DarkMode, null, tint = colors.primary,
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = moonAlpha
+                                    rotationZ = 15f * (1f - moonAlpha)
+                                })
+                        }
                     }
                 }
                 Text(
@@ -108,15 +132,24 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             row.forEach { (title, description, screen, icon) ->
+                                val interactions = remember(screen) { MutableInteractionSource() }
+                                val pressed by interactions.collectIsPressedAsState()
+                                val scale by animateFloatAsState(
+                                    if (pressed) 0.98f else 1f, spring(stiffness = 900f), label = "Tile press"
+                                )
                                 Card(
                                     onClick = { onSelect(screen) },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    interactionSource = interactions,
+                                    modifier = Modifier.weight(1f).fillMaxHeight().graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
                                     shape = MaterialTheme.shapes.large,
                                     border = BorderStroke(
                                         1.dp,
                                         Brush.linearGradient(
                                             listOf(
-                                                colors.primary.copy(alpha = 0.48f),
+                                                colors.primary.copy(alpha = if (pressed) 0.85f else 0.48f),
                                                 colors.outlineVariant.copy(alpha = 0.62f)
                                             )
                                         )

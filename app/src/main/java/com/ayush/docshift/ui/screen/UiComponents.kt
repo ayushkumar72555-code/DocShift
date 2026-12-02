@@ -4,7 +4,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import com.ayush.docshift.storage.DownloadSaver
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -149,9 +166,12 @@ fun SecondaryAction(text: String, enabled: Boolean = true, modifier: Modifier = 
 @Composable
 fun ProgressBlock(progress: Int, total: Int, label: String) {
     if (total <= 0) return
+    val fraction = animateFloatAsState(
+        (progress.toFloat() / total).coerceIn(0f, 1f), tween(180), label = "File progress"
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LinearProgressIndicator(
-            progress = (progress.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+            progress = fraction.value,
             modifier = Modifier.fillMaxWidth()
         )
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -174,4 +194,52 @@ fun EmptyState(title: String, message: String) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
+}
+
+@Composable
+internal fun rememberSaveConfirmation(result: Any?): MutableState<Boolean> {
+    val confirmed = remember(result) { mutableStateOf(false) }
+    LaunchedEffect(result, confirmed.value) {
+        if (confirmed.value) {
+            delay(1500)
+            confirmed.value = false
+        }
+    }
+    return confirmed
+}
+
+@Composable
+internal fun SaveLabel(confirmed: Boolean, label: String = "Save") {
+    Crossfade(if (confirmed) "✓ Saved" else label, animationSpec = tween(140), label = "Save feedback") {
+        Text(it)
+    }
+}
+
+@Composable
+internal fun SaveFilesButton(files: List<File>, modifier: Modifier = Modifier, label: String = "Save") {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saving = remember(files) { mutableStateOf(false) }
+    val confirmed = rememberSaveConfirmation(files)
+    Button(
+        modifier = modifier,
+        enabled = !saving.value && !confirmed.value,
+        onClick = {
+            saving.value = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        files.forEach { DownloadSaver.save(context, it) }
+                    }
+                    confirmed.value = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message ?: "Save failed", Toast.LENGTH_LONG).show()
+                } finally {
+                    saving.value = false
+                }
+            }
+        }
+    ) { SaveLabel(confirmed.value, if (saving.value) "Saving…" else label) }
 }

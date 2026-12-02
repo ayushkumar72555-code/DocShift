@@ -171,13 +171,7 @@ fun PdfToImageScreen(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                resultFiles.forEach { DownloadSaver.save(context, it) }
-                                Toast.makeText(context, "Images saved to Downloads", Toast.LENGTH_SHORT).show()
-                            },
-                            Modifier.weight(1f)
-                        ) { Text("Save all") }
+                        SaveFilesButton(resultFiles, Modifier.weight(1f), label = "Save all")
 
                         OutlinedButton(
                             onClick = {
@@ -205,17 +199,19 @@ fun PdfToImageScreen(
                                 headlineContent = { Text("Page " + (index + 1)) },
                                 supportingContent = { Text(file.name) },
                                 trailingContent = {
+                                    var pageSaved by rememberSaveConfirmation(file)
                                     Row {
                                         IconButton(onClick = {
                                             runCatching { DownloadSaver.save(context, file) }
                                                 .onSuccess {
+                                                    pageSaved = true
                                                     Toast.makeText(context, "Page " + (index + 1) + " saved", Toast.LENGTH_SHORT).show()
                                                 }
                                                 .onFailure {
                                                     Toast.makeText(context, "Save failed: ${it.message ?: "Unknown error"}", Toast.LENGTH_LONG).show()
                                                 }
-                                        }) {
-                                            Image(painterResource(R.drawable.save), "Save page", Modifier.size(24.dp))
+                                        }, enabled = !pageSaved) {
+                                            if (pageSaved) Text("✓") else Image(painterResource(R.drawable.save), "Save page", Modifier.size(24.dp))
                                         }
                                         IconButton(onClick = {
                                             DownloadSaver.share(

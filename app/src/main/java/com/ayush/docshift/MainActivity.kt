@@ -74,11 +74,11 @@ class MainActivity : ComponentActivity() {
                             targetState = currentScreen,
                             transitionSpec = {
                                 if (initialState == Screen.Home || initialState == Screen.Tutorial) {
-                                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)) togetherWith
-                                        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
+                                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(220)) togetherWith
+                                        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(220))
                                 } else {
-                                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300)) togetherWith
-                                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
+                                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(220)) togetherWith
+                                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(220))
                                 }
                             }
                         ) { target ->

@@ -28,6 +28,7 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
     val scope = rememberCoroutineScope()
     var imageUris by remember { mutableStateOf(initialUris) }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    var saveConfirmed by rememberSaveConfirmation(resultFile)
     var isProcessing by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -102,7 +103,7 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
                     Text("PDF created successfully", fontWeight = FontWeight.SemiBold)
                     Text(file.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension; showRenameDialog = true }, Modifier.weight(1f)) { Text("Save") }
+                        Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension; showRenameDialog = true }, Modifier.weight(1f), enabled = !saveConfirmed) { SaveLabel(saveConfirmed) }
                         OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
                     }
                 }
@@ -145,6 +146,7 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
                         runCatching {
                             DownloadSaver.save(context, savedFile)
                         }.onSuccess {
+                            saveConfirmed = true
                             Toast.makeText(context, "Saved as " + safeName + "." + extension, Toast.LENGTH_SHORT).show()
                         }.onFailure {
                             Toast.makeText(

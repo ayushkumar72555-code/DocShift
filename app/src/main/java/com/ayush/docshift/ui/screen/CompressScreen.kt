@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -135,7 +134,7 @@ fun CompressScreen(contentResolver: ContentResolver, cacheDir: File, initialUris
                     Text("Final size · " + FormatUtils.formatSize(finalTotal))
                     Text("Saved · " + FormatUtils.formatSize(saved) + " (" + percent + "%)", fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { resultFiles.forEach { DownloadSaver.save(context, it) }; Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show() }, Modifier.weight(1f)) { Text("Save") }
+                        SaveFilesButton(resultFiles, Modifier.weight(1f))
                         OutlinedButton(onClick = {
                             DownloadSaver.shareMultiple(context, resultFiles.map { FileProvider.getUriForFile(context, context.packageName + ".provider", it) })
                         }, Modifier.weight(1f)) { Text("Share") }

@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -222,7 +221,7 @@ fun ResizeScreen(contentResolver: ContentResolver, cacheDir: File, initialUris: 
                 Text(resultFiles.size.toString() + " file" + if (resultFiles.size == 1) " ready" else "s ready", fontWeight = FontWeight.SemiBold)
                 Text("Final total · " + FormatUtils.formatSize(resultFiles.sumOf { it.length() }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { resultFiles.forEach { DownloadSaver.save(context, it) }; Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show() }, Modifier.weight(1f)) { Text("Save") }
+                    SaveFilesButton(resultFiles, Modifier.weight(1f))
                     OutlinedButton(onClick = { DownloadSaver.shareMultiple(context, resultFiles.map { FileProvider.getUriForFile(context, context.packageName + ".provider", it) }) }, Modifier.weight(1f)) { Text("Share") }
                 }
             }

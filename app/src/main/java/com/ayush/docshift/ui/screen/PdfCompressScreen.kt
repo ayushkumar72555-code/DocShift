@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,6 +47,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
     var compressionJob by remember { mutableStateOf<Job?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    var saveConfirmed by rememberSaveConfirmation(resultFile)
 
     fun selectPdf(uri: Uri) {
         selectedPdf = uri
@@ -110,7 +110,12 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 }
             }
             if (isProcessing) SectionCard("Progress") {
-                ProgressBlock(progress, totalPages, "Processing page " + progress + " of " + totalPages)
+                if (totalPages > 0 && progress >= totalPages) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("Optimizing size…")
+                } else {
+                    ProgressBlock(progress, totalPages, "Processing page $progress of $totalPages")
+                }
                 TextButton(onClick = { compressionJob?.cancel() }) {
                     Text("Cancel compression")
                 }
@@ -162,7 +167,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                                 scope.launch {
                                     try {
                                         withContext(Dispatchers.IO) { DownloadSaver.save(context, file) }
-                                        Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show()
+                                        saveConfirmed = true
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (error: Exception) {
@@ -173,8 +178,8 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = !isSaving
-                        ) { Text(if (isSaving) "Saving…" else "Save") }
+                            enabled = !isSaving && !saveConfirmed
+                        ) { SaveLabel(saveConfirmed, if (isSaving) "Saving…" else "Save") }
                         OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
                     }
                 }
