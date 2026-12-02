@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
 
         val appearance = getSharedPreferences("docshift_appearance", MODE_PRIVATE)
         setContent {
-            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", false)) }
+            var darkMode by remember { mutableStateOf(appearance.getBoolean("dark_mode", true)) }
             SideEffect {
                 val bars = if (darkMode) SystemBarStyle.dark(Color.TRANSPARENT)
                 else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
