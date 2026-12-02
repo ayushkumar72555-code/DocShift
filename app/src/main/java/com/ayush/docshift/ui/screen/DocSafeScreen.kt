@@ -120,7 +120,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("DocSafe") },
+                title = { Text("Private Files") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -147,7 +147,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Text(
-                "Private app storage on this device.",
+                "Files are stored inside DocShift. Anyone who can open the app can view them.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -276,7 +276,7 @@ fun DocSafeScreen(context: Context, onBack: () -> Unit) {
     errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
-            title = { Text("DocSafe") },
+            title = { Text("Private Files") },
             text = { Text(message) },
             confirmButton = {
                 TextButton(onClick = { errorMessage = null }) { Text("OK") }

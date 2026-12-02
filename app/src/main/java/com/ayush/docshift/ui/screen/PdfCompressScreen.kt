@@ -44,6 +44,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
     var isProcessing by remember { mutableStateOf(false) }
     var compressionJob by remember { mutableStateOf<Job?>(null) }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
 
     fun selectPdf(uri: Uri) {
         selectedPdf = uri
@@ -56,7 +57,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(::selectPdf) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        DocShiftScaffold("Shrink PDF size", "PDF stream optimizer", onBack) {
+        DocShiftScaffold("Shrink PDF size", "PDF page compression", onBack) {
             ToolIntro("DOCUMENT OPTIMIZER", "Reduce PDF size", "Select a compression level for a smaller, share-ready PDF processed entirely on-device.")
             PrivacyBadge()
             SectionCard("Document") {
@@ -65,11 +66,11 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     Text("PDF selected", fontWeight = FontWeight.Medium)
                     if (originalSize > 0) Text("Original · " + FormatUtils.formatSize(originalSize), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SecondaryAction("Select PDF", !isProcessing) { picker.launch("application/pdf") }
+                SecondaryAction("Select PDF", !isProcessing && !isSaving) { picker.launch("application/pdf") }
             }
             SectionCard("Compression level") {
                 Text(
-                    "Note: this compression rebuilds pages as images. Selectable text, links, forms and accessibility may not be preserved.",
+                    "If the PDF already meets the target, DocShift copies it as-is. Otherwise it rebuilds pages as images, which removes selectable text, clickable links, editable form fields, and accessibility tags.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -114,7 +115,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     Text("Cancel compression")
                 }
             }
-            PrimaryAction(if (isProcessing) "Compressing…" else "Reduce PDF size", selectedPdf != null && !isProcessing) {
+            PrimaryAction(if (isProcessing) "Compressing…" else "Reduce PDF size", selectedPdf != null && !isProcessing && !isSaving) {
                 keyboard?.hide()
                 val kb = targetSize.toIntOrNull()
                 val uri = selectedPdf ?: return@PrimaryAction
@@ -151,9 +152,29 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 val percent = if (originalSize > 0) saved * 100 / originalSize else 0
                 SectionCard("Result") {
                     Text("Final size · " + FormatUtils.formatSize(file.length()))
-                    Text("Saved · " + FormatUtils.formatSize(saved) + " (" + percent + "%)", fontWeight = FontWeight.Bold)
+                    if (originalSize > 0 && saved >= 0) {
+                        Text("Saved · " + FormatUtils.formatSize(saved) + " (" + percent + "%)", fontWeight = FontWeight.Bold)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { DownloadSaver.save(context, file); Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show() }, Modifier.weight(1f)) { Text("Save") }
+                        Button(
+                            onClick = {
+                                isSaving = true
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { DownloadSaver.save(context, file) }
+                                        Toast.makeText(context, "Saved to Downloads", Toast.LENGTH_SHORT).show()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        Toast.makeText(context, error.message ?: "Unable to save PDF", Toast.LENGTH_LONG).show()
+                                    } finally {
+                                        isSaving = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isSaving
+                        ) { Text(if (isSaving) "Saving…" else "Save") }
                         OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
                     }
                 }
