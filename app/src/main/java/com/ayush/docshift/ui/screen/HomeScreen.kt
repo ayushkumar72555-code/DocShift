@@ -83,7 +83,7 @@ fun HomeScreen(onSelect: (Screen) -> Unit) {
         }
     }
     val tools = listOf(
-        HomeTool("DocSafe Vault", "Keep private files on this device.", Screen.DocSafe, Icons.Default.Lock),
+        HomeTool("Private Files", "Store files in DocShift’s private storage.", Screen.DocSafe, Icons.Default.Lock),
         HomeTool("Reduce image size", "Smaller files for forms and sharing.", Screen.Compress, Icons.Default.Image),
         HomeTool("Resize image", "Adjust dimensions and aspect ratio.", Screen.Resize, Icons.Default.Straighten),
         HomeTool("Reduce PDF size", "Make documents easier to share.", Screen.PdfCompress, Icons.Default.PictureAsPdf),
@@ -248,7 +248,7 @@ private fun HomeToolCard(
                     }
                     Text(
                         text = when (tool.screen) {
-                            Screen.DocSafe -> "VAULT"
+                            Screen.DocSafe -> "FILES"
                             Screen.Compress -> "01"
                             Screen.Resize -> "02"
                             Screen.PdfCompress -> "03"
