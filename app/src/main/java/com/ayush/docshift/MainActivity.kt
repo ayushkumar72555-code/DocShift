@@ -14,7 +14,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.with
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,8 +25,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.ayush.docshift.ui.screen.*
+import com.ayush.docshift.ui.screen.CompressScreen
+import com.ayush.docshift.ui.screen.DocSafeScreen
+import com.ayush.docshift.ui.screen.HomeScreen
+import com.ayush.docshift.ui.screen.ImageToPdfScreen
+import com.ayush.docshift.ui.screen.PdfCompressScreen
+import com.ayush.docshift.ui.screen.PdfToImageScreen
+import com.ayush.docshift.ui.screen.ResizeScreen
+import com.ayush.docshift.ui.screen.Screen
+import com.ayush.docshift.ui.screen.SharedActionChooserScreen
+import com.ayush.docshift.ui.screen.TutorialScreen
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 import com.ayush.docshift.ui.theme.DocShiftTheme
 
 class MainActivity : ComponentActivity() {
@@ -62,10 +72,10 @@ class MainActivity : ComponentActivity() {
                             targetState = currentScreen,
                             transitionSpec = {
                                 if (initialState == Screen.Home || initialState == Screen.Tutorial) {
-                                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)) with
+                                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)) togetherWith
                                         slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
                                 } else {
-                                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300)) with
+                                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300)) togetherWith
                                         slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
                                 }
                             }
@@ -87,7 +97,7 @@ class MainActivity : ComponentActivity() {
                                     darkMode = darkMode,
                                     onDarkModeChange = { enabled ->
                                         darkMode = enabled
-                                        appearance.edit().putBoolean("dark_mode", enabled).apply()
+                                        appearance.edit { putBoolean("dark_mode", enabled) }
                                     },
                                     onSelect = viewModel::selectFromHome
                                 )
