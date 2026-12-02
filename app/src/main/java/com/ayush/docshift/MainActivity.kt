@@ -37,12 +37,14 @@ import com.ayush.docshift.ui.screen.SharedActionChooserScreen
 import com.ayush.docshift.ui.screen.TutorialScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ayush.docshift.ui.theme.DocShiftTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DocShiftViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         viewModel.initialize(this, intent)
 
