@@ -38,8 +38,8 @@ fun HomeScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+            .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -81,7 +81,7 @@ fun HomeScreen(
                     row.forEach { (title, description, screen) ->
                         Card(
                             onClick = { onSelect(screen) },
-                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 132.dp),
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 112.dp),
                             shape = MaterialTheme.shapes.large,
                             border = BorderStroke(1.dp, colors.outlineVariant),
                             colors = CardDefaults.cardColors(
