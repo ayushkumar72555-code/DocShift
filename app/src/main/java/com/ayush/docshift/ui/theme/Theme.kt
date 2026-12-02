@@ -1,49 +1,49 @@
 package com.ayush.docshift.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
-private val LightColors = lightColorScheme(
-    primary = PrimaryLight,
-    onPrimary = OnPrimaryLight,
-    primaryContainer = PrimaryContainerLight,
-    onPrimaryContainer = OnPrimaryContainerLight,
-    secondary = SecondaryLight,
-    onSecondary = OnSecondaryLight,
-    secondaryContainer = SecondaryContainerLight,
-    onSecondaryContainer = OnSecondaryContainerLight,
-    background = BackgroundLight,
-    surface = SurfaceLight,
-    surfaceVariant = SurfaceVariantLight,
-    surfaceContainerLowest = SurfaceContainerLowestLight,
-    surfaceContainerLow = SurfaceContainerLowLight,
-    surfaceContainer = SurfaceContainerLight,
-    surfaceContainerHigh = SurfaceContainerHighLight,
-    surfaceContainerHighest = SurfaceContainerHighestLight,
-    error = ErrorColor
-)
-
-private val DarkColors = darkColorScheme(
-    primary = PrimaryDark,
-    onPrimary = OnPrimaryDark,
-    primaryContainer = PrimaryContainerDark,
-    onPrimaryContainer = OnPrimaryContainerDark,
-    secondary = SecondaryDark,
-    onSecondary = OnSecondaryDark,
-    secondaryContainer = SecondaryContainerDark,
-    onSecondaryContainer = OnSecondaryContainerDark,
-    background = BackgroundDark,
-    surface = SurfaceDark,
-    surfaceVariant = SurfaceVariantDark,
-    surfaceContainerLowest = SurfaceContainerLowestDark,
-    surfaceContainerLow = SurfaceContainerLowDark,
-    surfaceContainer = SurfaceContainerDark,
-    surfaceContainerHigh = SurfaceContainerHighDark,
-    surfaceContainerHighest = SurfaceContainerHighestDark,
-    error = ErrorColor
+private val DocShiftColors = lightColorScheme(
+    primary = Purple,
+    onPrimary = White,
+    primaryContainer = LightPurple,
+    onPrimaryContainer = DeepPurple,
+    inversePrimary = LightPurple,
+    secondary = MutedPurple,
+    onSecondary = White,
+    secondaryContainer = LightPurple,
+    onSecondaryContainer = DeepPurple,
+    tertiary = Purple,
+    onTertiary = White,
+    tertiaryContainer = LightPurple,
+    onTertiaryContainer = DeepPurple,
+    background = White,
+    onBackground = DeepPurple,
+    surface = White,
+    onSurface = DeepPurple,
+    surfaceVariant = LightPurple,
+    onSurfaceVariant = MutedPurple,
+    surfaceTint = Purple,
+    inverseSurface = DeepPurple,
+    inverseOnSurface = White,
+    error = Purple,
+    onError = White,
+    errorContainer = LightPurple,
+    onErrorContainer = DeepPurple,
+    outline = PurpleOutline,
+    outlineVariant = LightPurple,
+    scrim = DeepPurple,
+    surfaceBright = White,
+    surfaceDim = LightPurple,
+    surfaceContainerLowest = White,
+    surfaceContainerLow = PalePurple,
+    surfaceContainer = PalePurple,
+    surfaceContainerHigh = LightPurple,
+    surfaceContainerHighest = LightPurple
 )
 
 private val DocShiftShapes = Shapes(
@@ -54,12 +54,9 @@ private val DocShiftShapes = Shapes(
 )
 
 @Composable
-fun DocShiftTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
+fun DocShiftTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = DocShiftColors,
         typography = DocShiftTypography,
         shapes = DocShiftShapes,
         content = content

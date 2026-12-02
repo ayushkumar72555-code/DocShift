@@ -30,14 +30,14 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 - Extract PDF pages as images
 - High-quality offline rendering
 
-### Private Files
+### Vault
 - Import, preview, search, open, share, and delete local copies of files
 - Copies are stored in the app’s private storage and excluded from Android cloud backup and device transfer
 - Anyone who can open DocShift can view these copies
 
 ### Home Screen
 The main tools are presented as tiles for faster access:
-- Private Files
+- Vault
 - Reduce Image Size
 - Resize Image
 - Reduce PDF Size

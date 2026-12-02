@@ -1,31 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <!-- ===================== -->
-    <!-- Main App Theme -->
-    <!-- ===================== -->
-    <style name="Theme.DocShift" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <!-- Compose Material3 handles UI theming -->
+    <style name="Theme.DocShift" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/purple_500</item>
+        <item name="colorSecondary">@color/purple_500</item>
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:statusBarColor">@color/white</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
-
-    <!-- ===================== -->
-    <!-- Splash Screen Theme -->
-    <!-- ===================== -->
     <style name="Theme.DocShift.Splash" parent="Theme.SplashScreen">
-
-        <!-- Matches the app icon's blue backdrop. -->
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-
-        <!-- LOGO ONLY (high quality drawable) -->
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-
-        <!-- Disable icon animation for clean look -->
         <item name="windowSplashScreenAnimationDuration">0</item>
-
-        <!-- App theme after splash -->
         <item name="postSplashScreenTheme">@style/Theme.DocShift</item>
-
     </style>
-
-
 </resources>
