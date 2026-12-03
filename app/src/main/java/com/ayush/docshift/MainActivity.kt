@@ -33,18 +33,22 @@ import com.ayush.docshift.ui.screen.DocSafeScreen
 import com.ayush.docshift.ui.screen.HomeScreen
 import com.ayush.docshift.ui.screen.ImageToPdfScreen
 import com.ayush.docshift.ui.screen.PdfCompressScreen
+import com.ayush.docshift.ui.screen.PdfMergeScreen
+import com.ayush.docshift.ui.screen.PdfOrganizeScreen
 import com.ayush.docshift.ui.screen.PdfToImageScreen
 import com.ayush.docshift.ui.screen.ResizeScreen
 import com.ayush.docshift.ui.screen.Screen
+import com.ayush.docshift.ui.screen.ScanToPdfScreen
+import com.ayush.docshift.scan.ScanDraftViewModel
 import com.ayush.docshift.ui.screen.SharedActionChooserScreen
 import com.ayush.docshift.ui.screen.TutorialScreen
 import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ayush.docshift.ui.theme.DocShiftTheme
-import com.ayush.docshift.ui.theme.GlassBackdrop
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DocShiftViewModel by viewModels()
+    private val scanDraft: ScanDraftViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -71,81 +75,107 @@ class MainActivity : ComponentActivity() {
                         viewModel.goBack()
                     }
 
-                    GlassBackdrop(darkMode) {
-                        AnimatedContent(
-                            targetState = screen,
-                            modifier = Modifier.fillMaxSize(),
-                            transitionSpec = {
-                                val direction = if (targetState == Screen.Home) -1 else 1
-                                val motion = tween<IntOffset>(280, easing = FastOutSlowInEasing)
-                                (fadeIn(tween(240)) + slideInHorizontally(motion) { direction * it / 10 })
-                                    .togetherWith(fadeOut(tween(170)) + slideOutHorizontally(motion) { -direction * it / 16 })
-                            },
-                            label = "Screen navigation"
-                        ) { target ->
-                            when (target) {
-                                null -> Unit
-                                Screen.SharedChooser -> SharedActionChooserScreen(
-                                    imageUris = uiState.sharedUris,
-                                    onCompress = { viewModel.selectSharedAction(Screen.Compress) },
-                                    onResize = { viewModel.selectSharedAction(Screen.Resize) },
-                                    onImageToPdf = { viewModel.selectSharedAction(Screen.ImageToPdf) },
-                                    onBack = viewModel::goHome
-                                )
+                    AnimatedContent(
+                        targetState = screen,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val direction = if (targetState == Screen.Home) -1 else 1
+                            val enterMotion = tween<IntOffset>(230, easing = FastOutSlowInEasing)
+                            val exitMotion = tween<IntOffset>(150, easing = FastOutSlowInEasing)
+                            (fadeIn(tween(200)) + slideInHorizontally(enterMotion) { direction * it / 10 })
+                                .togetherWith(fadeOut(tween(130)) + slideOutHorizontally(exitMotion) { -direction * it / 16 })
+                                .using(null)
+                        },
+                        label = "Screen navigation"
+                    ) { target ->
+                        when (target) {
+                            null -> Unit
+                            Screen.SharedChooser -> SharedActionChooserScreen(
+                                imageUris = uiState.sharedUris,
+                                onCompress = { viewModel.selectSharedAction(Screen.Compress) },
+                                onResize = { viewModel.selectSharedAction(Screen.Resize) },
+                                onImageToPdf = { viewModel.selectSharedAction(Screen.ImageToPdf) },
+                                onBack = viewModel::goHome
+                            )
 
-                                Screen.Tutorial -> TutorialScreen(
-                                    onFinish = { viewModel.finishTutorial(this@MainActivity) }
-                                )
+                            Screen.Tutorial -> TutorialScreen(
+                                onFinish = { viewModel.finishTutorial(this@MainActivity) }
+                            )
+                            Screen.GestureGuide -> TutorialScreen(gesturesOnly = true, onFinish = viewModel::goHome)
 
-                                Screen.Home -> HomeScreen(
-                                    darkMode = darkMode,
-                                    onDarkModeChange = { enabled ->
-                                        darkMode = enabled
-                                        appearance.edit { putBoolean("dark_mode", enabled) }
-                                    },
-                                    onSelect = viewModel::selectFromHome
-                                )
+                            Screen.Home -> HomeScreen(
+                                darkMode = darkMode,
+                                onDarkModeChange = { enabled ->
+                                    darkMode = enabled
+                                    appearance.edit { putBoolean("dark_mode", enabled) }
+                                },
+                                    onSelect = viewModel::selectFromHome,
+                                    onGuide = { viewModel.selectFromHome(Screen.GestureGuide) }
+                            )
 
-                                Screen.DocSafe -> {
-                                    if (screen == Screen.DocSafe) {
-                                        DocSafeScreen(context = this@MainActivity, onBack = viewModel::goHome)
-                                    }
+                            Screen.DocSafe -> {
+                                if (screen == Screen.DocSafe) {
+                                    DocSafeScreen(
+                                        context = this@MainActivity,
+                                        initialPdf = uiState.sharedUris.firstOrNull(),
+                                        onBack = viewModel::goBack
+                                    )
                                 }
-
-                                Screen.Compress -> CompressScreen(
-                                    contentResolver = contentResolver,
-                                    cacheDir = cacheDir,
-                                    initialUris = uiState.sharedUris,
-                                    onBack = viewModel::goHome
-                                )
-
-                                Screen.Resize -> ResizeScreen(
-                                    contentResolver = contentResolver,
-                                    cacheDir = cacheDir,
-                                    initialUris = uiState.sharedUris,
-                                    onBack = viewModel::goHome
-                                )
-
-                                Screen.PdfCompress -> PdfCompressScreen(
-                                    cacheDir = cacheDir,
-                                    initialPdf = uiState.sharedUris.firstOrNull(),
-                                    onBack = viewModel::goHome
-                                )
-
-                                Screen.ImageToPdf -> ImageToPdfScreen(
-                                    contentResolver = contentResolver,
-                                    cacheDir = cacheDir,
-                                    initialUris = uiState.sharedUris,
-                                    onBack = viewModel::goHome
-                                )
-
-                                Screen.PdfToImage -> PdfToImageScreen(
-                                    contentResolver = contentResolver,
-                                    cacheDir = cacheDir,
-                                    initialPdf = uiState.sharedUris.firstOrNull(),
-                                    onBack = viewModel::goHome
-                                )
                             }
+
+                            Screen.Compress -> CompressScreen(
+                                contentResolver = contentResolver,
+                                cacheDir = cacheDir,
+                                initialUris = uiState.sharedUris,
+                                onBack = viewModel::goHome
+                            )
+
+                            Screen.Resize -> ResizeScreen(
+                                contentResolver = contentResolver,
+                                cacheDir = cacheDir,
+                                initialUris = uiState.sharedUris,
+                                onBack = viewModel::goHome
+                            )
+
+                            Screen.PdfCompress -> PdfCompressScreen(
+                                cacheDir = cacheDir,
+                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                onBack = viewModel::goBack
+                            )
+
+                            Screen.PdfOrganize -> PdfOrganizeScreen(
+                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                onBack = viewModel::goBack
+                            )
+                            Screen.PdfMerge -> PdfMergeScreen(
+                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                onBack = viewModel::goBack
+                            )
+                            Screen.ScanToPdf -> {
+                                if (screen == Screen.ScanToPdf) {
+                                    ScanToPdfScreen(
+                                        owner = this@MainActivity,
+                                        draft = scanDraft,
+                                        openCameraOnEntry = !uiState.showScanReview,
+                                        onBack = viewModel::goHome,
+                                        onUsePdf = viewModel::useScannedPdf
+                                    )
+                                }
+                            }
+
+                            Screen.ImageToPdf -> ImageToPdfScreen(
+                                contentResolver = contentResolver,
+                                cacheDir = cacheDir,
+                                initialUris = uiState.sharedUris,
+                                onBack = viewModel::goHome
+                            )
+
+                            Screen.PdfToImage -> PdfToImageScreen(
+                                contentResolver = contentResolver,
+                                cacheDir = cacheDir,
+                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                onBack = viewModel::goHome
+                            )
                         }
                     }
                 }

@@ -171,6 +171,22 @@ fun ResizeScreen(contentResolver: ContentResolver, cacheDir: File, initialUris: 
                 }
                 AssistChip(onClick = { unit = ImageResizer.ResizeUnit.Centimeters; width = "2.5"; height = "3" }, label = { Text("Stamp · 2.5 × 3 cm") })
             }
+            val dimensions = listOf(width, height).filter { it.isNotBlank() }
+            SavedPresets(
+                PresetTool.ImageResize,
+                mapOf("width" to width, "height" to height, "dpi" to dpi, "unit" to unit.name, "lock" to maintainAspectRatio.toString()),
+                enabled = !isProcessing,
+                canSave = dimensions.isNotEmpty() &&
+                    dimensions.all { value -> value.toFloatOrNull()?.let { it.isFinite() && it > 0f } == true } &&
+                    (unit == ImageResizer.ResizeUnit.Pixels || (dpi.toIntOrNull() ?: 0) > 0)
+            ) { preset ->
+                width = preset.optString("width", width)
+                height = preset.optString("height", height)
+                dpi = preset.optString("dpi", dpi)
+                unit = ImageResizer.ResizeUnit.entries.firstOrNull { it.name == preset.optString("unit") } ?: unit
+                maintainAspectRatio = preset.optString("lock").toBooleanStrictOrNull() ?: maintainAspectRatio
+                resultFiles = emptyList()
+            }
             if (isProcessing) SectionCard("Progress") { ProgressBlock(progress, imageUris.size, "Processing " + progress + " of " + imageUris.size) }
             PrimaryAction(if (isProcessing) "Resizing…" else "Resize image", imageUris.isNotEmpty() && !isProcessing) {
                 keyboard?.hide()
@@ -222,7 +238,7 @@ fun ResizeScreen(contentResolver: ContentResolver, cacheDir: File, initialUris: 
                 Text("Final total · " + FormatUtils.formatSize(resultFiles.sumOf { it.length() }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SaveFilesButton(resultFiles, Modifier.weight(1f))
-                    OutlinedButton(onClick = { DownloadSaver.shareMultiple(context, resultFiles.map { FileProvider.getUriForFile(context, context.packageName + ".provider", it) }) }, Modifier.weight(1f)) { Text("Share") }
+                    OutlinedButton(onClick = { DownloadSaver.shareMultiple(context, resultFiles.map { FileProvider.getUriForFile(context, context.packageName + ".provider", it) }) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Text("Share") }
                 }
             }
         }

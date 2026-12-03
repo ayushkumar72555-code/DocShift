@@ -15,7 +15,9 @@ import kotlinx.coroutines.launch
 data class DocShiftUiState(
     val screen: Screen? = null,
     val sharedUris: List<Uri> = emptyList(),
-    val initialized: Boolean = false
+    val initialized: Boolean = false,
+    val returnToScanner: Boolean = false,
+    val showScanReview: Boolean = false
 )
 
 class DocShiftViewModel : ViewModel() {
@@ -48,7 +50,9 @@ class DocShiftViewModel : ViewModel() {
         val shared = extractSharedContent(intent) ?: return
         _uiState.value = _uiState.value.copy(
             screen = shared.first,
-            sharedUris = shared.second
+            sharedUris = shared.second,
+            returnToScanner = false,
+            showScanReview = false
         )
     }
 
@@ -69,7 +73,17 @@ class DocShiftViewModel : ViewModel() {
     fun selectFromHome(screen: Screen) {
         _uiState.value = _uiState.value.copy(
             screen = screen,
-            sharedUris = emptyList()
+            sharedUris = emptyList(),
+            returnToScanner = false,
+            showScanReview = false
+        )
+    }
+
+    fun useScannedPdf(screen: Screen, uri: Uri) {
+        _uiState.value = _uiState.value.copy(
+            screen = screen,
+            sharedUris = listOf(uri),
+            returnToScanner = true
         )
     }
 
@@ -80,11 +94,21 @@ class DocShiftViewModel : ViewModel() {
     fun goHome() {
         _uiState.value = _uiState.value.copy(
             screen = Screen.Home,
-            sharedUris = emptyList()
+            sharedUris = emptyList(),
+            returnToScanner = false
         )
     }
 
     fun goBack() {
+        if (_uiState.value.returnToScanner) {
+            _uiState.value = _uiState.value.copy(
+                screen = Screen.ScanToPdf,
+                sharedUris = emptyList(),
+                returnToScanner = false,
+                showScanReview = true
+            )
+            return
+        }
         if (_uiState.value.screen != Screen.Home && _uiState.value.screen != Screen.Tutorial) {
             goHome()
         }

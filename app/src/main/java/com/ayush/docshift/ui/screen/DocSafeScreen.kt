@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -47,11 +49,12 @@ import java.io.File
 import java.util.Locale
 
 @Composable
-fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
+fun DocSafeScreen(context: ComponentActivity, initialPdf: Uri? = null, onBack: () -> Unit) {
     val lock = rememberVaultLock(context)
     var documents by remember { mutableStateOf<List<SafeDocument>>(emptyList()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var confirmScanImport by rememberSaveable(initialPdf) { mutableStateOf(initialPdf != null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     val scope = rememberCoroutineScope()
@@ -94,11 +97,8 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
         }
     }
 
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-
+    fun importDocuments(uris: List<Uri>) {
+        if (uris.isEmpty()) return
         scope.launch {
             isLoading = true
             try {
@@ -131,6 +131,7 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
             }
         }
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::importDocuments)
 
     // Keep the picker registered while locked so returning from Android's file picker
     // still completes the import that the user started in an authenticated session.
@@ -149,11 +150,28 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
                     Icon(Icons.Default.Lock, contentDescription = null)
                     Text("Vault is locked", style = MaterialTheme.typography.titleLarge)
                     Text(lock.message ?: "Use your biometrics or phone screen lock to view your files.")
-                    Button(onClick = lock::authenticate, enabled = !lock.authenticating) { Text("Unlock Vault") }
+                    Button(onClick = lock::authenticate, enabled = !lock.authenticating, shape = MaterialTheme.shapes.medium) { Text("Unlock Vault") }
                 }
             }
         }
         return
+    }
+
+    if (confirmScanImport && initialPdf != null) {
+        AlertDialog(
+            onDismissRequest = { confirmScanImport = false },
+            title = { Text("Add scan to Vault?") },
+            text = { Text("Keep a private copy of this PDF in Vault.") },
+            confirmButton = {
+                TextButton(enabled = !isLoading, onClick = {
+                    if (lock.unlocked) {
+                        confirmScanImport = false
+                        importDocuments(listOf(initialPdf))
+                    }
+                }) { Text("Add PDF") }
+            },
+            dismissButton = { TextButton(onClick = { confirmScanImport = false }) { Text("Cancel") } }
+        )
     }
 
     fun launchPicker() {
@@ -256,7 +274,7 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
                                 "Add PDFs, images and other files. You can keep adding files whenever you want.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(onClick = ::launchPicker) {
+                            Button(onClick = ::launchPicker, shape = MaterialTheme.shapes.medium) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("Add files")

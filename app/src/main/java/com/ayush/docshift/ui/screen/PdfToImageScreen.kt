@@ -101,6 +101,14 @@ fun PdfToImageScreen(
                 }
             }
 
+            SavedPresets(
+                PresetTool.PdfToImage, mapOf("format" to exportFormat.name, "dpi" to dpi.toString()),
+                enabled = !isProcessing
+            ) { preset ->
+                exportFormat = PdfToImageConverter.OutputFormat.entries.firstOrNull { it.name == preset.optString("format") } ?: exportFormat
+                dpi = preset.optString("dpi").toIntOrNull() ?: dpi
+                resultFiles = emptyList()
+            }
             if (isProcessing) {
                 SectionCard("Progress") {
                     ProgressBlock(progress, totalPages, "Processing page $progress of $totalPages")
@@ -174,6 +182,7 @@ fun PdfToImageScreen(
                         SaveFilesButton(resultFiles, Modifier.weight(1f), label = "Save all")
 
                         OutlinedButton(
+                            shape = MaterialTheme.shapes.medium,
                             onClick = {
                                 val uris = resultFiles.map {
                                     FileProvider.getUriForFile(
@@ -189,7 +198,7 @@ fun PdfToImageScreen(
                                 }
                                 context.startActivity(Intent.createChooser(intent, "Share images"))
                             },
-                            Modifier.weight(1f)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Share all") }
                     }
 

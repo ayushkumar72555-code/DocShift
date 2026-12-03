@@ -93,6 +93,13 @@ fun CompressScreen(contentResolver: ContentResolver, cacheDir: File, initialUris
                     }
                 }
             }
+            SavedPresets(
+                PresetTool.ImageCompress, mapOf("targetKb" to targetSize),
+                enabled = !isProcessing, canSave = (targetSize.toIntOrNull() ?: 0) > 0
+            ) { preset ->
+                targetSize = preset.optString("targetKb", targetSize)
+                resultFiles = emptyList()
+            }
             if (isProcessing) SectionCard("Progress") { ProgressBlock(progress, imageUris.size, "Processing " + progress + " of " + imageUris.size) }
             PrimaryAction(if (isProcessing) "Compressing…" else "Compress images", imageUris.isNotEmpty() && !isProcessing) {
                 keyboard?.hide()
@@ -135,9 +142,9 @@ fun CompressScreen(contentResolver: ContentResolver, cacheDir: File, initialUris
                     Text("Saved · " + FormatUtils.formatSize(saved) + " (" + percent + "%)", fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SaveFilesButton(resultFiles, Modifier.weight(1f))
-                        OutlinedButton(onClick = {
+                        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = {
                             DownloadSaver.shareMultiple(context, resultFiles.map { FileProvider.getUriForFile(context, context.packageName + ".provider", it) })
-                        }, Modifier.weight(1f)) { Text("Share") }
+                        }, modifier = Modifier.weight(1f)) { Text("Share") }
                     }
                 }
             }

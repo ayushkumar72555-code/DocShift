@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="file" path="docsafe/" />
+    <exclude domain="sharedpref" path="tool_presets.xml" />
 </full-backup-content>

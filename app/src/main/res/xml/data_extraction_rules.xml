@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="docsafe/" />
+        <exclude domain="sharedpref" path="tool_presets.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="docsafe/" />
+        <exclude domain="sharedpref" path="tool_presets.xml" />
     </device-transfer>
 </data-extraction-rules>

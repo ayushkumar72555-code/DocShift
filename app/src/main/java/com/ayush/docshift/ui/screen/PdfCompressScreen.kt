@@ -109,6 +109,15 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     }
                 }
             }
+            SavedPresets(
+                PresetTool.PdfCompress,
+                mapOf("targetKb" to targetSize, "mode" to compressionMode.name),
+                enabled = !isProcessing && !isSaving, canSave = (targetSize.toIntOrNull() ?: 0) > 0
+            ) { preset ->
+                targetSize = preset.optString("targetKb", targetSize)
+                compressionMode = modes.firstOrNull { it.name == preset.optString("mode") } ?: compressionMode
+                resultFile = null
+            }
             if (isProcessing) SectionCard("Progress") {
                 if (totalPages > 0 && progress >= totalPages) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -162,6 +171,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
+                            shape = MaterialTheme.shapes.medium,
                             onClick = {
                                 isSaving = true
                                 scope.launch {
@@ -180,7 +190,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                             modifier = Modifier.weight(1f),
                             enabled = !isSaving && !saveConfirmed
                         ) { SaveLabel(saveConfirmed, if (isSaving) "Saving…" else "Save") }
-                        OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
+                        OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Text("Share") }
                     }
                 }
             }

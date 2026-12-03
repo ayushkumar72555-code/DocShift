@@ -6,28 +6,51 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.content.FileProvider
 import com.ayush.docshift.pdf.ImageToPdfConverter
 import com.ayush.docshift.storage.DownloadSaver
+import com.ayush.docshift.util.BitmapUtils
+import com.ayush.docshift.util.FileInfoUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private data class ImagePage(val id: Long, val uri: Uri)
+
 @Composable
 fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUris: List<Uri> = emptyList(), onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var imageUris by remember { mutableStateOf(initialUris) }
+    val listState = rememberLazyListState()
+    val drag = remember { ReorderDrag() }
+    val undo = rememberRemovalUndo()
+    val previews = remember(contentResolver) { EditorPreviewCache<Uri>() }
+    var images by remember { mutableStateOf<List<ImagePage>>(emptyList()) }
+    var nextId by remember { mutableLongStateOf(0L) }
     var resultFile by remember { mutableStateOf<File?>(null) }
     var saveConfirmed by rememberSaveConfirmation(resultFile)
     var isProcessing by remember { mutableStateOf(false) }
@@ -42,14 +65,32 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
         pendingFile = null
     }
 
-    fun selectImages(uris: List<Uri>) {
-        imageUris = uris
+    fun setImages(selection: List<ImagePage>) {
+        images = selection
         clearResult()
     }
 
+    fun move(from: Long, to: Long) {
+        if (isProcessing || from == to) return
+        val start = images.indexOfFirst { it.id == from }
+        val end = images.indexOfFirst { it.id == to }
+        if (start >= 0 && end >= 0) setImages(images.toMutableList().apply { add(end, removeAt(start)) })
+    }
+
+    fun remove(page: ImagePage) {
+        val index = images.indexOf(page)
+        if (isProcessing || index < 0) return
+        setImages(images - page)
+        undo.offer("Image removed") {
+            setImages(images.toMutableList().apply { add(index.coerceAtMost(size), page) })
+        }
+    }
+
     fun convert() {
-        if (imageUris.isEmpty() || isProcessing) return
-        val uris = imageUris
+        if (images.isEmpty() || isProcessing) return
+        undo.discard()
+        val selection = images
+        val uris = selection.map { it.uri }
         val format = pageFormat
         val margin = marginPx
         isProcessing = true
@@ -70,7 +111,7 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
                     }
                 }
                 // Another share intent can change the selection during export.
-                if (imageUris == uris) resultFile = pdf
+                if (images == selection) resultFile = pdf
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -85,66 +126,142 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
         }
     }
 
-    LaunchedEffect(initialUris) { if (initialUris.isNotEmpty()) selectImages(initialUris) }
+    LaunchedEffect(initialUris) {
+        if (initialUris.isNotEmpty()) {
+            undo.discard()
+            setImages(initialUris.map { ImagePage(nextId++, it) })
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) {
-        if (it.isNotEmpty()) selectImages(it)
+        if (it.isNotEmpty() && !isProcessing) setImages(images + it.map { uri -> ImagePage(nextId++, uri) })
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        DocShiftScaffold("Combine to PDF", "Multi-scan arranger", onBack) {
-            ToolIntro("MULTI-SCAN MERGE", "Combine images to PDF", "Keep images in selection order, then fit each scan to a consistent document page.")
-            PrivacyBadge()
-            SectionCard("Images") {
-                if (imageUris.isEmpty()) Text("Select one or more images to create a PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else Text(imageUris.size.toString() + " image" + if (imageUris.size == 1) " selected" else "s selected", fontWeight = FontWeight.Medium)
-                SecondaryAction("Select images", !isProcessing) { picker.launch("image/*") }
-            }
-            SectionCard("Page layout") {
-                Text("PAGE FORMAT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(ImageToPdfConverter.PageFormat.A4Portrait, ImageToPdfConverter.PageFormat.Letter, ImageToPdfConverter.PageFormat.Original).forEach { format ->
-                        val label = when (format) { ImageToPdfConverter.PageFormat.A4Portrait -> "A4"; ImageToPdfConverter.PageFormat.Letter -> "Letter"; ImageToPdfConverter.PageFormat.Original -> "Original" }
-                        FilterChip(
-                            selected = pageFormat == format,
-                            onClick = {
-                                if (pageFormat != format) {
-                                    pageFormat = format
-                                    clearResult()
-                                }
-                            },
-                            label = { Text(label) },
-                            enabled = !isProcessing,
-                            modifier = Modifier.weight(1f)
-                        )
+    Scaffold(
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(undo.host) },
+        topBar = { Box(Modifier.statusBarsPadding()) { DocShiftHeader("Combine to PDF", onBack = onBack) } }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).reorderOnHold(
+                drag = drag,
+                enabled = !isProcessing,
+                slots = listState::reorderSlots,
+                position = listState::reorderPosition,
+                isItem = { it is Long },
+                scrollState = listState,
+                onMove = { from, to -> move(from as Long, to as Long) }
+            ),
+            state = listState,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "images") {
+                SectionCard("Images") {
+                    if (images.isEmpty()) {
+                        Text("Select one or more images to create a PDF.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text("Hold and drag to set page order. Swipe right to remove.", style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                Text("MARGINS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "None", 19 to "Narrow", 38 to "Standard").forEach { (pixels, label) ->
-                        FilterChip(
-                            selected = marginPx == pixels,
-                            onClick = {
-                                if (marginPx != pixels) {
-                                    marginPx = pixels
-                                    clearResult()
-                                }
-                            },
-                            label = { Text(label) },
-                            enabled = !isProcessing,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    SecondaryAction(if (images.isEmpty()) "Select images" else "Add images", !isProcessing) { picker.launch("image/*") }
                 }
             }
-            if (isProcessing) SectionCard("Progress") { ProgressBlock(progress, imageUris.size, "Processing " + progress + " of " + imageUris.size) }
-            if (resultFile == null && !isProcessing) PrimaryAction("Create PDF", imageUris.isNotEmpty(), onClick = ::convert)
-            resultFile?.let { file ->
-                SectionCard("Result") {
-                    Text("PDF created successfully", fontWeight = FontWeight.SemiBold)
-                    Text(file.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension }, Modifier.weight(1f), enabled = !saveConfirmed) { SaveLabel(saveConfirmed) }
-                        OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
+            itemsIndexed(images, key = { _, page -> page.id }) { index, page ->
+                val preview by rememberEditorPreview(previews, page.uri) {
+                    val name = runCatching { FileInfoUtils.getFileName(contentResolver, page.uri) }.getOrNull()
+                    val bitmap = runCatching { BitmapUtils.decodeSafe(contentResolver, page.uri, 160) }.getOrNull()
+                    EditorPreview(name, bitmap)
+                }
+                val movement = if (drag.isLifted(page.id)) {
+                    Modifier.draggedItem(drag, page.id, { listState.reorderPosition(page.id) })
+                } else Modifier.animateItem()
+                Box(movement) {
+                    SwipeRightToRemove(!isProcessing && drag.key == null, { remove(page) }) {
+                        SectionCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val bitmap = preview?.bitmap
+                                if (bitmap == null) {
+                                    Icon(Icons.Default.Image, null, Modifier.size(44.dp))
+                                } else {
+                                    Image(bitmap.asImageBitmap(), null,
+                                        Modifier.size(44.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("Page ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                                    preview?.name?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                }
+                                Icon(Icons.Default.DragHandle, "Hold and drag to reorder")
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                IconButton(onClick = { images.getOrNull(index - 1)?.let { move(page.id, it.id) } },
+                                    enabled = !isProcessing && index > 0) { Icon(Icons.Default.ArrowUpward, "Move image up") }
+                                IconButton(onClick = { images.getOrNull(index + 1)?.let { move(page.id, it.id) } },
+                                    enabled = !isProcessing && index < images.lastIndex) { Icon(Icons.Default.ArrowDownward, "Move image down") }
+                                IconButton(onClick = { remove(page) }, enabled = !isProcessing) {
+                                    Icon(Icons.Default.Close, "Remove image from PDF")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "layout") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionCard("Page layout") {
+                        Text("PAGE FORMAT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(ImageToPdfConverter.PageFormat.A4Portrait, ImageToPdfConverter.PageFormat.Letter, ImageToPdfConverter.PageFormat.Original).forEach { format ->
+                                val label = when (format) { ImageToPdfConverter.PageFormat.A4Portrait -> "A4"; ImageToPdfConverter.PageFormat.Letter -> "Letter"; ImageToPdfConverter.PageFormat.Original -> "Original" }
+                                FilterChip(
+                                    selected = pageFormat == format,
+                                    onClick = {
+                                        if (pageFormat != format) {
+                                            pageFormat = format
+                                            clearResult()
+                                        }
+                                    },
+                                    label = { Text(label) },
+                                    enabled = !isProcessing,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Text("MARGINS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "None", 19 to "Narrow", 38 to "Standard").forEach { (pixels, label) ->
+                                FilterChip(
+                                    selected = marginPx == pixels,
+                                    onClick = {
+                                        if (marginPx != pixels) {
+                                            marginPx = pixels
+                                            clearResult()
+                                        }
+                                    },
+                                    label = { Text(label) },
+                                    enabled = !isProcessing,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                    SavedPresets(
+                        PresetTool.ImageToPdf, mapOf("format" to pageFormat.name, "margin" to marginPx.toString()),
+                        enabled = !isProcessing
+                    ) { preset ->
+                        pageFormat = ImageToPdfConverter.PageFormat.entries.firstOrNull { it.name == preset.optString("format") } ?: pageFormat
+                        marginPx = preset.optString("margin").toIntOrNull() ?: marginPx
+                        clearResult()
+                    }
+                    if (isProcessing) SectionCard("Progress") { ProgressBlock(progress, images.size, "Processing " + progress + " of " + images.size) }
+                    if (resultFile == null && !isProcessing) PrimaryAction("Create PDF", images.isNotEmpty(), onClick = ::convert)
+                    resultFile?.let { file ->
+                        SectionCard("Result") {
+                            Text("PDF created successfully", fontWeight = FontWeight.SemiBold)
+                            Text(file.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension }, Modifier.weight(1f), enabled = !saveConfirmed, shape = MaterialTheme.shapes.medium) { SaveLabel(saveConfirmed) }
+                                OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Text("Share") }
+                            }
+                        }
                     }
                 }
             }

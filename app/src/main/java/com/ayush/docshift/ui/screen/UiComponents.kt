@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Lock
@@ -131,7 +130,7 @@ internal fun DocShiftHeader(
         ) {
             if (onBack != null) {
                 Surface(
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = glassBorder()
                 ) {
@@ -179,6 +178,7 @@ fun PrimaryAction(text: String, enabled: Boolean = true, modifier: Modifier = Mo
     Button(
         onClick = onClick,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth().graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -193,6 +193,7 @@ fun SecondaryAction(text: String, enabled: Boolean = true, modifier: Modifier = 
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
@@ -258,6 +259,7 @@ internal fun SaveFilesButton(files: List<File>, modifier: Modifier = Modifier, l
     val confirmed = rememberSaveConfirmation(files)
     Button(
         modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
         enabled = !saving.value && !confirmed.value,
         onClick = {
             saving.value = true
