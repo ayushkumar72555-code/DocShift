@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import com.ayush.docshift.pdf.ImageToPdfConverter
 import com.ayush.docshift.storage.DownloadSaver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,45 +32,62 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
     var saveConfirmed by rememberSaveConfirmation(resultFile)
     var isProcessing by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0) }
-    var showRenameDialog by remember { mutableStateOf(false) }
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var fileNameInput by remember { mutableStateOf("") }
     var pageFormat by remember { mutableStateOf(ImageToPdfConverter.PageFormat.A4Portrait) }
     var marginPx by remember { mutableStateOf(19) }
 
-    fun convert(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+    fun clearResult() {
+        resultFile = null
+        pendingFile = null
+    }
+
+    fun selectImages(uris: List<Uri>) {
+        imageUris = uris
+        clearResult()
+    }
+
+    fun convert() {
+        if (imageUris.isEmpty() || isProcessing) return
+        val uris = imageUris
+        val format = pageFormat
+        val margin = marginPx
         isProcessing = true
         progress = 0
-        resultFile = null
-        scope.launch(Dispatchers.IO) {
+        clearResult()
+        scope.launch {
             try {
-                val pdf = ImageToPdfConverter.convert(
-                    resolver = contentResolver,
-                    imageUris = uris,
-                    outputDir = cacheDir,
-                    fileName = "DocShift_" + System.currentTimeMillis(),
-                    pageFormat = pageFormat,
-                    marginPx = marginPx
-                ) { current, _ ->
-                    scope.launch(Dispatchers.Main.immediate) { progress = current }
+                val pdf = withContext(Dispatchers.IO) {
+                    ImageToPdfConverter.convert(
+                        resolver = contentResolver,
+                        imageUris = uris,
+                        outputDir = cacheDir,
+                        fileName = "DocShift_" + System.currentTimeMillis(),
+                        pageFormat = format,
+                        marginPx = margin
+                    ) { current, _ ->
+                        scope.launch(Dispatchers.Main.immediate) { progress = current }
+                    }
                 }
-                withContext(Dispatchers.Main) { resultFile = pdf }
+                // Another share intent can change the selection during export.
+                if (imageUris == uris) resultFile = pdf
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        context,
-                        "Image to PDF failed: " + (e.message ?: "Unknown error"),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } finally { withContext(Dispatchers.Main) { isProcessing = false } }
+                Toast.makeText(
+                    context,
+                    "Image to PDF failed: " + (e.message ?: "Unknown error"),
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                isProcessing = false
+            }
         }
     }
 
-    LaunchedEffect(initialUris) { if (initialUris.isNotEmpty()) convert(initialUris) }
+    LaunchedEffect(initialUris) { if (initialUris.isNotEmpty()) selectImages(initialUris) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) {
-        if (it.isNotEmpty()) { imageUris = it; convert(it) }
+        if (it.isNotEmpty()) selectImages(it)
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -86,24 +104,46 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(ImageToPdfConverter.PageFormat.A4Portrait, ImageToPdfConverter.PageFormat.Letter, ImageToPdfConverter.PageFormat.Original).forEach { format ->
                         val label = when (format) { ImageToPdfConverter.PageFormat.A4Portrait -> "A4"; ImageToPdfConverter.PageFormat.Letter -> "Letter"; ImageToPdfConverter.PageFormat.Original -> "Original" }
-                        FilterChip(selected = pageFormat == format, onClick = { pageFormat = format }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                        FilterChip(
+                            selected = pageFormat == format,
+                            onClick = {
+                                if (pageFormat != format) {
+                                    pageFormat = format
+                                    clearResult()
+                                }
+                            },
+                            label = { Text(label) },
+                            enabled = !isProcessing,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
                 Text("MARGINS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0 to "None", 19 to "Narrow", 38 to "Standard").forEach { (pixels, label) ->
-                        FilterChip(selected = marginPx == pixels, onClick = { marginPx = pixels }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                        FilterChip(
+                            selected = marginPx == pixels,
+                            onClick = {
+                                if (marginPx != pixels) {
+                                    marginPx = pixels
+                                    clearResult()
+                                }
+                            },
+                            label = { Text(label) },
+                            enabled = !isProcessing,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
             if (isProcessing) SectionCard("Progress") { ProgressBlock(progress, imageUris.size, "Processing " + progress + " of " + imageUris.size) }
-            if (resultFile == null && !isProcessing) PrimaryAction("Create PDF", imageUris.isNotEmpty()) { convert(imageUris) }
+            if (resultFile == null && !isProcessing) PrimaryAction("Create PDF", imageUris.isNotEmpty(), onClick = ::convert)
             resultFile?.let { file ->
                 SectionCard("Result") {
                     Text("PDF created successfully", fontWeight = FontWeight.SemiBold)
                     Text(file.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension; showRenameDialog = true }, Modifier.weight(1f), enabled = !saveConfirmed) { SaveLabel(saveConfirmed) }
+                        Button(onClick = { pendingFile = file; fileNameInput = file.nameWithoutExtension }, Modifier.weight(1f), enabled = !saveConfirmed) { SaveLabel(saveConfirmed) }
                         OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f)) { Text("Share") }
                     }
                 }
@@ -111,11 +151,10 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
         }
     }
 
-    if (showRenameDialog && pendingFile != null) {
-        val original = pendingFile!!
+    pendingFile?.let { original ->
         val extension = original.extension
         AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
+            onDismissRequest = { pendingFile = null },
             title = { Text("Save PDF") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,11 +196,10 @@ fun ImageToPdfScreen(contentResolver: ContentResolver, cacheDir: File, initialUr
                         }
                         if (savedFile != original) savedFile.delete()
                     }
-                    showRenameDialog = false
                     pendingFile = null
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { showRenameDialog = false; pendingFile = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingFile = null }) { Text("Cancel") } }
         )
     }
 }

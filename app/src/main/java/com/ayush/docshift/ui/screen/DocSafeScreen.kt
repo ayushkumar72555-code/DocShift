@@ -55,6 +55,30 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     val scope = rememberCoroutineScope()
+    val pendingDeletes = remember { mutableSetOf<String>() }
+
+    fun deleteDocument(document: SafeDocument) {
+        val path = document.file.absolutePath
+        if (!pendingDeletes.add(path)) return
+        scope.launch {
+            try {
+                val deleted = withContext(Dispatchers.IO) {
+                    try {
+                        DocSafeStore.delete(document)
+                    } catch (_: SecurityException) {
+                        false
+                    }
+                }
+                if (deleted) {
+                    documents = documents.filterNot { it.file.absolutePath == path }
+                } else if (lock.unlocked) {
+                    errorMessage = "Could not delete ${document.file.name}. Please try again."
+                }
+            } finally {
+                pendingDeletes.remove(path)
+            }
+        }
+    }
 
     LaunchedEffect(lock.unlocked) {
         if (lock.unlocked) {
@@ -299,16 +323,7 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
                                         errorMessage = e.message ?: "Unable to share this file"
                                     }
                                 },
-                                onDelete = {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            DocSafeStore.delete(document)
-                                        }
-                                        documents = documents.filterNot {
-                                            it.file.absolutePath == document.file.absolutePath
-                                        }
-                                    }
-                                }
+                                onDelete = { deleteDocument(document) }
                             )
                         }
                     }
