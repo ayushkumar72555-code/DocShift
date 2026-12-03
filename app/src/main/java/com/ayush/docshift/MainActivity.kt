@@ -10,8 +10,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import com.ayush.docshift.ui.screen.CompressScreen
 import com.ayush.docshift.ui.screen.DocSafeScreen
 import com.ayush.docshift.ui.screen.HomeScreen
@@ -38,6 +41,7 @@ import com.ayush.docshift.ui.screen.TutorialScreen
 import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ayush.docshift.ui.theme.DocShiftTheme
+import com.ayush.docshift.ui.theme.GlassBackdrop
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DocShiftViewModel by viewModels()
@@ -67,21 +71,20 @@ class MainActivity : ComponentActivity() {
                         viewModel.goBack()
                     }
 
-                    screen?.let { currentScreen ->
-                        @OptIn(ExperimentalAnimationApi::class)
+                    GlassBackdrop(darkMode) {
                         AnimatedContent(
-                            targetState = currentScreen,
+                            targetState = screen,
+                            modifier = Modifier.fillMaxSize(),
                             transitionSpec = {
-                                if (initialState == Screen.Home || initialState == Screen.Tutorial) {
-                                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(220)) togetherWith
-                                        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(220))
-                                } else {
-                                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(220)) togetherWith
-                                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(220))
-                                }
-                            }
+                                val direction = if (targetState == Screen.Home) -1 else 1
+                                val motion = tween<IntOffset>(280, easing = FastOutSlowInEasing)
+                                (fadeIn(tween(240)) + slideInHorizontally(motion) { direction * it / 10 })
+                                    .togetherWith(fadeOut(tween(170)) + slideOutHorizontally(motion) { -direction * it / 16 })
+                            },
+                            label = "Screen navigation"
                         ) { target ->
                             when (target) {
+                                null -> Unit
                                 Screen.SharedChooser -> SharedActionChooserScreen(
                                     imageUris = uiState.sharedUris,
                                     onCompress = { viewModel.selectSharedAction(Screen.Compress) },

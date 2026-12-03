@@ -10,28 +10,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.res.painterResource
 import com.ayush.docshift.R
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ayush.docshift.ui.theme.glassBorder
+import com.ayush.docshift.ui.theme.glassFill
 
 private data class ToolTile(
     val title: String,
@@ -56,18 +55,10 @@ fun HomeScreen(
         ToolTile("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage, R.drawable.ic_tile_pdf_to_image)
     )
 
-    Box(Modifier.fillMaxSize().background(colors.background)) {
-        val glow = colors.primary.copy(alpha = if (darkMode) 0.36f else 0.22f)
-        Canvas(Modifier.matchParentSize().blur(24.dp)) {
-            val radius = maxOf(size.width, size.height) * 0.55f
-            val upper = Offset(size.width * 0.88f, size.height * 0.24f)
-            val lower = Offset(size.width * 0.12f, size.height * 0.78f)
-            drawCircle(Brush.radialGradient(listOf(glow, Color.Transparent), upper, radius), radius, upper)
-            drawCircle(Brush.radialGradient(listOf(glow, Color.Transparent), lower, radius), radius, lower)
-        }
-
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
+                .widthIn(max = 720.dp)
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -83,29 +74,39 @@ fun HomeScreen(
                     Text(
                         "DocShift",
                         modifier = Modifier.weight(1f),
-                        color = colors.primary,
-                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold
                     )
                     val moonAlpha by animateFloatAsState(
                         if (darkMode) 1f else 0f, tween(180), label = "Theme icon"
                     )
                     val action = if (darkMode) "Switch to light mode" else "Switch to dark mode"
-                    IconButton(
-                        onClick = { onDarkModeChange(!darkMode) },
-                        modifier = Modifier.semantics { contentDescription = action }
+                    Surface(
+                        color = colors.surfaceContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        border = glassBorder()
                     ) {
-                        Box {
-                            Icon(Icons.Filled.LightMode, null, tint = colors.primary,
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = 1f - moonAlpha
-                                    rotationZ = -15f * moonAlpha
-                                })
-                            Icon(Icons.Filled.DarkMode, null, tint = colors.primary,
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = moonAlpha
-                                    rotationZ = 15f * (1f - moonAlpha)
-                                })
+                        IconButton(
+                            onClick = { onDarkModeChange(!darkMode) },
+                            modifier = Modifier.semantics { contentDescription = action }
+                        ) {
+                            Box {
+                                Icon(
+                                    Icons.Filled.LightMode, null, tint = colors.primary,
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = 1f - moonAlpha
+                                        rotationZ = -15f * moonAlpha
+                                    }
+                                )
+                                Icon(
+                                    Icons.Filled.DarkMode, null, tint = colors.primary,
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = moonAlpha
+                                        rotationZ = 15f * (1f - moonAlpha)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -117,7 +118,8 @@ fun HomeScreen(
             }
 
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val rows = tiles.chunked(2)
+                val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) 1 else 2
+                val rows = tiles.chunked(columns)
                 val rowGap = 12.dp
                 val minimumRowHeight = ((maxHeight - rowGap * (rows.size - 1)) / rows.size)
                     .coerceAtLeast(108.dp)
@@ -135,7 +137,7 @@ fun HomeScreen(
                                 val interactions = remember(screen) { MutableInteractionSource() }
                                 val pressed by interactions.collectIsPressedAsState()
                                 val scale by animateFloatAsState(
-                                    if (pressed) 0.98f else 1f, spring(stiffness = 900f), label = "Tile press"
+                                    if (pressed) 0.965f else 1f, spring(dampingRatio = 0.78f, stiffness = 600f), label = "Tile press"
                                 )
                                 Card(
                                     onClick = { onSelect(screen) },
@@ -145,15 +147,7 @@ fun HomeScreen(
                                         scaleY = scale
                                     },
                                     shape = MaterialTheme.shapes.large,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        Brush.linearGradient(
-                                            listOf(
-                                                colors.primary.copy(alpha = if (pressed) 0.85f else 0.48f),
-                                                colors.outlineVariant.copy(alpha = 0.62f)
-                                            )
-                                        )
-                                    ),
+                                    border = glassBorder(emphasized = pressed),
                                     colors = CardDefaults.cardColors(
                                         containerColor = Color.Transparent,
                                         contentColor = colors.onSurface
@@ -162,26 +156,23 @@ fun HomeScreen(
                                     Column(
                                         Modifier
                                             .fillMaxSize()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        colors.surfaceBright.copy(alpha = 0.67f),
-                                                        colors.surface.copy(alpha = 0.42f)
-                                                    )
-                                                )
-                                            )
+                                            .background(glassFill())
                                             .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(
-                                            painter = painterResource(icon),
-                                            contentDescription = null,
-                                            tint = colors.primary,
-                                            modifier = Modifier.size(32.dp)
-                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Surface(
+                                                shape = MaterialTheme.shapes.medium,
+                                                color = colors.primaryContainer,
+                                                contentColor = colors.onPrimaryContainer
+                                            ) {
+                                                Icon(painterResource(icon), null, modifier = Modifier.padding(9.dp).size(25.dp))
+                                            }
+                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                        }
                                         Text(
                                             title,
-                                            color = colors.primary,
+                                            color = colors.onSurface,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -189,7 +180,6 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }

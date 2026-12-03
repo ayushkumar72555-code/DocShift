@@ -48,12 +48,12 @@ private val DocShiftColors = lightColorScheme(
     surfaceContainerHighest = LightPurple
 )
 
-private val DarkBackground = Color(0xFF190F23)
-private val DarkSurface = Color(0xFF23152F)
-private val DarkContainer = Color(0xFF30203E)
-private val DarkContainerHigh = Color(0xFF402951)
-private val DarkAccent = Color(0xFFDABDFF)
-private val DarkMuted = Color(0xFFD3BDE5)
+private val DarkBackground = Color(0xFF06030B)
+private val DarkSurface = Color(0xFF100918)
+private val DarkContainer = Color(0xFF1A1026)
+private val DarkContainerHigh = Color(0xFF291B3A)
+private val DarkAccent = Color(0xFFD8BDFF)
+private val DarkMuted = Color(0xFFBFB1CF)
 
 private val DocShiftDarkColors = darkColorScheme(
     primary = DarkAccent,
@@ -78,10 +78,10 @@ private val DocShiftDarkColors = darkColorScheme(
     surfaceTint = DarkAccent,
     inverseSurface = LightPurple,
     inverseOnSurface = DeepPurple,
-    error = DarkAccent,
-    onError = DeepPurple,
-    errorContainer = DarkContainerHigh,
-    onErrorContainer = LightPurple,
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF551F1B),
+    errorContainer = Color(0xFF431C27),
+    onErrorContainer = Color(0xFFFFDAD6),
     outline = Color(0xFFAC94BE),
     outlineVariant = Color(0xFF6B527E),
     scrim = DarkBackground,
@@ -97,8 +97,8 @@ private val DocShiftDarkColors = darkColorScheme(
 private val DocShiftShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp)
 )
 
 @Composable

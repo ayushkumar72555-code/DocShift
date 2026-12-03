@@ -3,4 +3,5 @@
     <color name="purple_500">#FF6330A6</color>
     <color name="white">#FFFFFFFF</color>
     <color name="splash_background">#6330A6</color>
+    <color name="launch_window_background">#06030B</color>
 </resources>

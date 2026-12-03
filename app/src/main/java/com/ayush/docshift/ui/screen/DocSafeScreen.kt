@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MoreVert
@@ -39,13 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.ayush.docshift.storage.DocSafeStore
 import com.ayush.docshift.storage.SafeDocument
+import com.ayush.docshift.ui.theme.glassBorder
+import com.ayush.docshift.ui.theme.glassFill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
     val lock = rememberVaultLock(context)
@@ -135,16 +135,12 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
     // Keep the picker registered while locked so returning from Android's file picker
     // still completes the import that the user started in an authenticated session.
     if (!lock.unlocked) {
-        Scaffold(topBar = {
-            TopAppBar(
-                title = { Text("Vault") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }) { padding ->
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = {
+                Box(Modifier.statusBarsPadding()) { DocShiftHeader("Vault", onBack = onBack) }
+            }
+        ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -176,23 +172,15 @@ fun DocSafeScreen(context: ComponentActivity, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Vault") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
+            Box(Modifier.statusBarsPadding()) {
+                DocShiftHeader("Vault", onBack = onBack) {
                     IconButton(onClick = lock::lock) {
                         Icon(Icons.Default.Lock, contentDescription = "Lock Vault now")
                     }
                 }
-            )
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -391,9 +379,13 @@ private fun DocSafeTile(
             .fillMaxWidth()
             .clickable(onClick = onOpen),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        border = glassBorder()
     ) {
-        Column {
+        Column(Modifier.background(glassFill())) {
             Box(
                 Modifier
                     .fillMaxWidth()
