@@ -86,3 +86,27 @@ jobs:
             app/build/outputs/androidTest-results/
             app/build/reports/androidTests/
           if-no-files-found: warn
+
+  publish-v2-2-2:
+    # Publish only the requested release commit, and only after both test jobs pass.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release DocShift v2.2.2'
+    needs: [build, pdf-regression]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -q 'versionName = "2.2.2"' app/build.gradle.kts
+          grep -q 'versionCode = 4' app/build.gradle.kts
+          notes=$(mktemp)
+          awk '/^## \[2\.2\.2\]/{capture=1;next} capture&&/^## /{exit} capture{print}' CHANGELOG.md > "$notes"
+          test -s "$notes"
+          printf '\n**Build and test artifacts:** %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$notes"
+          gh release create v2.2.2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DocShift v2.2.2" --notes-file "$notes" --latest
