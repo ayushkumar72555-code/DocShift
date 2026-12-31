@@ -25,7 +25,7 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 - Save or share the compressed PDF
 - Structure-preserving optimization (no page rasterization): text, vector graphics, links, and page dimensions remain intact where supported
 - Lossless, Image optimized, High quality, Balanced and Maximum compression modes
-- Lossy passes recompress only eligible RGB JPEG images at their original resolution; complex images and low-level PDF content are not flattened
+- Lossy passes recompress eligible RGB and grayscale JPEG/Flate images; the strongest pass may conservatively resize oversized embedded scans. Complex images and PDF page content are not flattened
 - Before/after page previews and explicit confirmation if the best valid result exceeds the target
 - Original files are never overwritten; signed files are copied unchanged, and encrypted files require an unlocked copy
 

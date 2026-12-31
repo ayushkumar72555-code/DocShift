@@ -3,13 +3,16 @@ package com.ayush.docshift.pdf
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ColorSpace
 import android.net.Uri
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -20,6 +23,7 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import kotlin.coroutines.coroutineContext
 
@@ -30,7 +34,7 @@ object PdfCompressor {
         ImagesOnly("Image optimized", "Very gentle JPEG compression; keeps original resolution.", listOf(95)),
         HighQuality("High quality", "Keeps images sharp; gentle JPEG recompression.", listOf(95, 90)),
         Balanced("Balanced", "Preserves text and vectors; moderately compresses JPEG images.", listOf(95, 90, 84)),
-        Maximum("Maximum compression", "Stronger JPEG compression may soften photos or scanned text.", listOf(95, 90, 84, PdfCompressionPolicy.MIN_JPEG_QUALITY))
+        Maximum("Maximum compression", "Stronger image compression; may resize very large scans or soften fine detail.", listOf(95, 90, 84, PdfCompressionPolicy.MIN_JPEG_QUALITY))
     }
 
     data class Result(
@@ -39,7 +43,8 @@ object PdfCompressor {
         val targetBytes: Long?,
         val pageCount: Int,
         val signed: Boolean,
-        val optimizedImages: Boolean
+        val optimizedImages: Boolean,
+        val resizedImages: Boolean
     ) {
         val targetMet: Boolean get() = targetBytes?.let { file.length() <= it } == true
         val requiresBestAcceptance: Boolean get() = targetBytes != null && !targetMet
@@ -111,23 +116,39 @@ object PdfCompressor {
             validateReadable(source, pageCount, check)
             source.inputStream().use { input -> best.outputStream().use { copy(input, it, check) } }
             var optimizedImages = false
+            var resizedImages = false
             val passes = listOf<Int?>(null) + qualities
             if (PdfCompressionPolicy.needsMorePasses(best.length(), target) && !signed) {
                 for ((index, quality) in passes.withIndex()) {
                     check()
                     val images = load(source, session).use { document ->
                         var changedImages = false
-                        for (obj in document.document.objects) {
+                        var changedDimensions = false
+                        val objects = document.document.objects
+                        // Image masks must keep their original samples, even if shared as
+                        // regular images elsewhere in the PDF.
+                        val masks = java.util.Collections.newSetFromMap(
+                            java.util.IdentityHashMap<COSStream, Boolean>()
+                        )
+                        for (obj in objects) {
+                            val dictionary = obj.getObject() as? COSDictionary ?: continue
+                            for (key in listOf(COSName.MASK, COSName.SMASK)) {
+                                (dictionary.getDictionaryObject(key) as? COSStream)?.let { masks.add(it) }
+                            }
+                        }
+                        for (obj in objects) {
                             check()
                             val stream = obj.getObject() as? COSStream ?: continue
-                            if (quality != null && optimizeJpeg(stream, quality, check)) {
+                            val change = if (quality != null && stream !in masks) optimizeImage(stream, quality, check) else ImageChange.None
+                            if (change != ImageChange.None) {
                                 changedImages = true
+                                if (change == ImageChange.Resized) changedDimensions = true
                             } else {
-                                deflateUnfiltered(stream, check)
+                                deflateStream(stream, check)
                             }
                         }
                         document.save(candidate)
-                        changedImages
+                        changedImages to changedDimensions
                     }
                     check()
                     if (PdfCompressionPolicy.isSmaller(candidate.length(), best.length())) {
@@ -143,7 +164,8 @@ object PdfCompressor {
                         }
                         if (readable) {
                             Files.move(candidate.toPath(), best.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                            optimizedImages = images
+                            optimizedImages = images.first
+                            resizedImages = images.second
                         }
                     }
                     candidate.delete()
@@ -153,7 +175,7 @@ object PdfCompressor {
             }
             check()
             completed = true
-            return Result(best, source, target, pageCount, signed, optimizedImages)
+            return Result(best, source, target, pageCount, signed, optimizedImages, resizedImages)
         } catch (_: InvalidPasswordException) {
             throw IllegalArgumentException("Password-protected PDFs are not supported. Use an unlocked copy.")
         } finally {
@@ -165,70 +187,125 @@ object PdfCompressor {
     private fun load(file: File, tempDir: File): PDDocument =
         PDDocument.load(file, MemoryUsageSetting.setupMixed(16L * 1024 * 1024).setTempDir(tempDir))
 
-    private fun deflateUnfiltered(stream: COSStream, check: () -> Unit) {
-        // Only change raw, internal streams whose decoded bytes will remain identical.
-        if (stream.filters != null || stream.containsKey(COSName.DECODE_PARMS) ||
+    private fun singleFilter(stream: COSStream): COSName? = when (val filter = stream.filters) {
+        is COSName -> filter
+        is COSArray -> if (filter.size() == 1) filter.getObject(0) as? COSName else null
+        else -> null
+    }
+
+    private fun deflateStream(stream: COSStream, check: () -> Unit) {
+        // Recompress plain Flate streams, as well as unfiltered streams, without
+        // changing decoded bytes. Skip predictors, external streams and special types.
+        val filter = singleFilter(stream)
+        if ((stream.filters != null && filter != COSName.FLATE_DECODE) ||
+            stream.containsKey(COSName.DECODE_PARMS) ||
             stream.containsKey(COSName.F) || stream.containsKey(COSName.F_FILTER) ||
             stream.containsKey(COSName.F_DECODE_PARMS) ||
             stream.getCOSName(COSName.TYPE) in listOf(COSName.METADATA, COSName.XREF, COSName.OBJ_STM) ||
             stream.length !in 128L..PdfCompressionPolicy.MAX_STREAM_BYTES
         ) return
         val encoded = ByteArrayOutputStream()
-        DeflaterOutputStream(encoded).use { output ->
-            stream.createRawInputStream().use { copy(it, output, check) }
-        }
+        val deflater = Deflater(Deflater.BEST_COMPRESSION)
+        try {
+            DeflaterOutputStream(encoded, deflater).use { output ->
+                stream.createInputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        check()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > PdfCompressionPolicy.MAX_DECODED_STREAM_BYTES ||
+                            encoded.size() > stream.length) return
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        } catch (_: java.io.IOException) {
+            return
+        } finally { deflater.end() }
         if (encoded.size().toLong() + 32 < stream.length) {
             stream.createRawOutputStream().use { encoded.writeTo(it) }
             stream.setItem(COSName.FILTER, COSName.FLATE_DECODE)
         }
     }
 
-    private val simpleJpegKeys = setOf(
+    private enum class ImageChange { None, Reencoded, Resized }
+
+    // Allow ordinary image metadata and decode parameters; never rewrite masked
+    // images, unusual color spaces, or unknown image-specific dictionary semantics.
+    private val safeImageKeys = setOf(
         COSName.TYPE, COSName.SUBTYPE, COSName.WIDTH, COSName.HEIGHT,
         COSName.COLORSPACE, COSName.BITS_PER_COMPONENT, COSName.FILTER, COSName.LENGTH,
-        COSName.getPDFName("Interpolate"), COSName.getPDFName("Name")
+        COSName.DECODE, COSName.DECODE_PARMS, COSName.INTENT, COSName.METADATA, COSName.IMAGE_MASK,
+        COSName.getPDFName("DL"),
+        COSName.getPDFName("Interpolate"), COSName.getPDFName("Name"),
+        COSName.getPDFName("StructParent"), COSName.getPDFName("StructParents")
     )
 
-    private fun optimizeJpeg(stream: COSStream, quality: Int, check: () -> Unit): Boolean {
-        // Preserve complex color spaces, masks, custom decode arrays, metadata, and
-        // non-JPEG images (including bilevel scans). Shared image references stay intact.
-        if (stream.getCOSName(COSName.SUBTYPE) != COSName.IMAGE ||
-            stream.filters != COSName.DCT_DECODE ||
-            stream.getCOSName(COSName.COLORSPACE) != COSName.DEVICERGB ||
+    private fun optimizeImage(stream: COSStream, quality: Int, check: () -> Unit): ImageChange {
+        val filter = singleFilter(stream)
+        val supportedFilter = stream.filters == null || filter in listOf(COSName.DCT_DECODE, COSName.FLATE_DECODE)
+        if (stream.getCOSName(COSName.SUBTYPE) != COSName.IMAGE || !supportedFilter ||
+            stream.getCOSName(COSName.COLORSPACE) !in listOf(COSName.DEVICERGB, COSName.DEVICEGRAY) ||
             stream.getInt(COSName.BITS_PER_COMPONENT) != 8 ||
-            stream.keySet().any { it !in simpleJpegKeys } ||
+            stream.getBoolean(COSName.IMAGE_MASK, false) ||
+            stream.keySet().any { it !in safeImageKeys } ||
             stream.length !in 1024L..PdfCompressionPolicy.MAX_STREAM_BYTES
-        ) return false
+        ) return ImageChange.None
         val width = stream.getInt(COSName.WIDTH)
         val height = stream.getInt(COSName.HEIGHT)
-        if (!PdfCompressionPolicy.safeImageSize(width, height)) return false
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        stream.createRawInputStream().use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth != width || bounds.outHeight != height || bounds.outMimeType != "image/jpeg") return false
-        val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val bitmap = stream.createRawInputStream().use { BitmapFactory.decodeStream(it, null, options) } ?: return false
-        try {
-            if (bitmap.colorSpace != ColorSpace.get(ColorSpace.Named.SRGB)) return false
-            check()
-            val encoded = ByteArrayOutputStream()
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceAtLeast(PdfCompressionPolicy.MIN_JPEG_QUALITY), encoded) ||
-                encoded.size().toLong() + 32 >= stream.length
-            ) return false
-            // Compare decoded pixels before accepting a lossy rewrite. Retain dimensions
-            // and reject substantial local color/luminance changes, not just global averages.
-            val bytes = encoded.toByteArray()
-            val roundTrip = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
-            try {
-                if (!similarCompressionPixels(bitmap, roundTrip, check)) return false
-            } finally {
-                roundTrip.recycle()
-            }
-            check()
-            stream.createRawOutputStream().use { it.write(bytes) }
-            return true
-        } finally {
-            bitmap.recycle()
-        }
-    }
+        if (!PdfCompressionPolicy.safeImageSize(width, height)) return ImageChange.None
 
+        // Use PDFBox's decoder, which understands Flate predictors, grayscale and
+        // JPEG decode parameters. It renders only the embedded image, not the page.
+        val bitmap = try {
+            PDImageXObject(PDStream(stream), null).image
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return ImageChange.None
+        } ?: return ImageChange.None
+        try {
+            if (bitmap.width != width || bitmap.height != height ||
+                bitmap.colorSpace?.isSrgb == false) return ImageChange.None
+            check()
+            val (outputWidth, outputHeight) = PdfCompressionPolicy.imageDimensions(width, height, quality)
+            val resized = outputWidth != width || outputHeight != height
+            val working = if (resized) Bitmap.createScaledBitmap(bitmap, outputWidth, outputHeight, true) else bitmap
+            try {
+                val encoded = ByteArrayOutputStream()
+                if (!working.compress(Bitmap.CompressFormat.JPEG, quality.coerceAtLeast(PdfCompressionPolicy.MIN_JPEG_QUALITY), encoded) ||
+                    encoded.size().toLong() + 32 >= stream.length
+                ) return ImageChange.None
+                val bytes = encoded.toByteArray()
+                // Compare at a bounded resolution to avoid holding two full-size image
+                // bitmaps. Candidate page validation also checks the rendered PDF.
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inSampleSize = if (maxOf(outputWidth, outputHeight) > 1800) 2 else 1
+                }
+                val roundTrip = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return ImageChange.None
+                try {
+                    val reference = Bitmap.createScaledBitmap(bitmap, roundTrip.width, roundTrip.height, true)
+                    try {
+                        if (!similarCompressionPixels(reference, roundTrip, check)) return ImageChange.None
+                    } finally { if (reference !== bitmap) reference.recycle() }
+                } finally { roundTrip.recycle() }
+                check()
+                // Android's JPEG encoder writes RGB/YCbCr. The previous filter and
+                // decode parameters no longer apply. Keep the original object identity.
+                stream.createRawOutputStream().use { it.write(bytes) }
+                stream.setItem(COSName.FILTER, COSName.DCT_DECODE)
+                stream.setItem(COSName.COLORSPACE, COSName.DEVICERGB)
+                stream.removeItem(COSName.DECODE_PARMS)
+                stream.removeItem(COSName.DECODE)
+                stream.removeItem(COSName.getPDFName("DL"))
+                stream.setInt(COSName.WIDTH, outputWidth)
+                stream.setInt(COSName.HEIGHT, outputHeight)
+                return if (resized) ImageChange.Resized else ImageChange.Reencoded
+            } finally { if (working !== bitmap) working.recycle() }
+        } finally { bitmap.recycle() }
+    }
 }

@@ -6,7 +6,9 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
@@ -23,6 +25,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.DeflaterOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class PdfCompressorTest {
@@ -168,6 +173,40 @@ class PdfCompressorTest {
         assertFalse(result.requiresBestAcceptance)
         assertTrue(result.file.length() < source.length())
         assertStructure(source, result.file)
+    }
+
+    @Test fun largeFlateGrayscaleScanCanActuallyShrink() = runBlocking {
+        val original = fixture()
+        val source = File(directory, "gray_scan.pdf")
+        val width = 2300
+        val height = 1900 // over the former four-megapixel cutoff
+        PDDocument.load(original).use { document ->
+            val encoded = ByteArrayOutputStream()
+            val random = java.util.Random(41)
+            DeflaterOutputStream(encoded).use { compressed ->
+                val row = ByteArray(width)
+                for (y in 0 until height) {
+                    for (x in row.indices) {
+                        val base = 90 + (x * 65 / width) + (y * 65 / height)
+                        row[x] = (base + random.nextInt(15) - 7).toByte()
+                    }
+                    compressed.write(row)
+                }
+            }
+            val image = PDImageXObject(document, ByteArrayInputStream(encoded.toByteArray()),
+                COSName.FLATE_DECODE, width, height, 8, PDDeviceGray.INSTANCE)
+            PDPageContentStream(document, document.getPage(0), PDPageContentStream.AppendMode.APPEND, true).use {
+                it.drawImage(image, 32f, 200f, 400f, 400f)
+            }
+            document.save(source)
+        }
+        val input = source.readBytes()
+        val result = compressToTarget(source, 500)
+        assertTrue("Flate scan must produce a smaller image candidate", result.optimizedImages)
+        assertTrue("Expected meaningful compression", result.file.length() < source.length() * 0.75)
+        assertFalse(result.resizedImages)
+        assertStructure(source, result.file)
+        assertArrayEquals(input, source.readBytes())
     }
 
     @Test fun renderValidationRejectsChangedPageContent() {

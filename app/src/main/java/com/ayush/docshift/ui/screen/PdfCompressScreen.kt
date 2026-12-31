@@ -240,9 +240,11 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     if (outcome.signed) {
                         Text("Digitally signed PDF kept unchanged to avoid invalidating signatures.")
                     } else if (outcome.unchanged) {
-                        Text("No safe size reduction was available; the original bytes were kept.")
+                        Text("No smaller candidate passed the safety checks. This PDF may already be optimized or contain unsupported image types. Original bytes were kept.")
+                    } else if (outcome.resizedImages) {
+                        Text("Large embedded images were resized and compressed. Review fine text in the previews before saving.")
                     } else if (outcome.optimizedImages) {
-                        Text("JPEG images optimized at their original resolution. Review the previews before saving.")
+                        Text("Embedded images compressed at their original resolution. Review the previews before saving.")
                     } else {
                         Text("Lossless optimization; no image quality reduction.")
                     }

@@ -1,10 +1,22 @@
 package com.ayush.docshift.pdf
 
-/** Highest quality first; no mode changes pixel dimensions or rasterizes pages. */
+/** Highest quality first; only the strongest pass may resize oversized embedded images. */
 internal object PdfCompressionPolicy {
     const val MAX_STREAM_BYTES = 8L * 1024 * 1024
-    const val MAX_IMAGE_PIXELS = 4_000_000L
+    const val MAX_IMAGE_PIXELS = 12_000_000L
     const val MIN_JPEG_QUALITY = 76
+    const val MAX_DECODED_STREAM_BYTES = 24L * 1024 * 1024
+    const val SCAN_LONG_EDGE = 2400
+    const val MIN_RESIZE_SCALE = 0.70f
+
+    fun imageDimensions(width: Int, height: Int, quality: Int): Pair<Int, Int> {
+        val longEdge = maxOf(width, height)
+        if (quality > MIN_JPEG_QUALITY || longEdge <= SCAN_LONG_EDGE ||
+            minOf(width, height) < 1400) return width to height
+        val scale = maxOf(MIN_RESIZE_SCALE, SCAN_LONG_EDGE.toFloat() / longEdge)
+        return kotlin.math.ceil(width * scale.toDouble()).toInt() to
+            kotlin.math.ceil(height * scale.toDouble()).toInt()
+    }
 
     val targetQualities = listOf(95, 90, 84, MIN_JPEG_QUALITY)
 
