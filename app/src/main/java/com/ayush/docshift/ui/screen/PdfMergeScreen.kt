@@ -32,14 +32,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-internal fun PdfMergeScreen(initialPdf: Uri? = null, onBack: () -> Unit) {
+internal fun PdfMergeScreen(initialPdfs: List<Uri> = emptyList(), onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val drag = remember { ReorderDrag() }
     val undo = rememberRemovalUndo()
     val previews = remember { EditorPreviewCache<Uri>() }
-    var documents by remember { mutableStateOf(listOfNotNull(initialPdf)) }
+    var documents by remember { mutableStateOf(initialPdfs.distinct()) }
     var mergeJob by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }

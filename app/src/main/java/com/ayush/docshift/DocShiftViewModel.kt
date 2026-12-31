@@ -3,6 +3,8 @@ package com.ayush.docshift
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.ayush.docshift.ui.screen.SharedFileKind
+import com.ayush.docshift.ui.screen.sharedActions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ayush.docshift.storage.FirstLaunchStore
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 data class DocShiftUiState(
     val screen: Screen? = null,
     val sharedUris: List<Uri> = emptyList(),
+    val sharedKind: SharedFileKind? = null,
     val initialized: Boolean = false,
     val returnToScanner: Boolean = false,
     val showScanReview: Boolean = false
@@ -24,23 +27,21 @@ class DocShiftViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(DocShiftUiState())
     val uiState: StateFlow<DocShiftUiState> = _uiState.asStateFlow()
 
-    private var pendingSharedScreen: Screen? = null
-
     fun initialize(context: Context, intent: Intent?) {
         if (_uiState.value.initialized) return
 
         val shared = extractSharedContent(intent)
-        pendingSharedScreen = shared?.first
 
         viewModelScope.launch {
             val firstLaunch = FirstLaunchStore.isFirstLaunch(context)
             _uiState.value = DocShiftUiState(
                 screen = when {
                     firstLaunch -> Screen.Tutorial
-                    shared != null -> shared.first
+                    shared != null -> Screen.SharedChooser
                     else -> Screen.Home
                 },
-                sharedUris = shared?.second.orEmpty(),
+                sharedUris = shared?.uris.orEmpty(),
+                sharedKind = shared?.kind,
                 initialized = true
             )
         }
@@ -49,8 +50,9 @@ class DocShiftViewModel : ViewModel() {
     fun handleNewIntent(intent: Intent?) {
         val shared = extractSharedContent(intent) ?: return
         _uiState.value = _uiState.value.copy(
-            screen = shared.first,
-            sharedUris = shared.second,
+            screen = Screen.SharedChooser,
+            sharedUris = shared.uris,
+            sharedKind = shared.kind,
             returnToScanner = false,
             showScanReview = false
         )
@@ -60,12 +62,11 @@ class DocShiftViewModel : ViewModel() {
         viewModelScope.launch {
             FirstLaunchStore.setLaunched(context)
             val state = _uiState.value
-            val nextScreen = pendingSharedScreen ?: if (state.sharedUris.isNotEmpty()) {
+            val nextScreen = if (state.sharedUris.isNotEmpty()) {
                 Screen.SharedChooser
             } else {
                 Screen.Home
             }
-            pendingSharedScreen = null
             _uiState.value = state.copy(screen = nextScreen)
         }
     }
@@ -74,6 +75,7 @@ class DocShiftViewModel : ViewModel() {
         _uiState.value = _uiState.value.copy(
             screen = screen,
             sharedUris = emptyList(),
+            sharedKind = null,
             returnToScanner = false,
             showScanReview = false
         )
@@ -83,18 +85,26 @@ class DocShiftViewModel : ViewModel() {
         _uiState.value = _uiState.value.copy(
             screen = screen,
             sharedUris = listOf(uri),
+            sharedKind = null,
             returnToScanner = true
         )
     }
 
-    fun selectSharedAction(screen: Screen) {
-        _uiState.value = _uiState.value.copy(screen = screen)
+    fun selectSharedAction(screen: Screen, selectedUri: Uri? = null) {
+        val state = _uiState.value
+        val kind = state.sharedKind ?: return
+        if (sharedActions(kind).none { it.screen == screen }) return
+        val inputs = if (selectedUri != null && selectedUri in state.sharedUris) {
+            listOf(selectedUri)
+        } else state.sharedUris
+        _uiState.value = state.copy(screen = screen, sharedUris = inputs)
     }
 
     fun goHome() {
         _uiState.value = _uiState.value.copy(
             screen = Screen.Home,
             sharedUris = emptyList(),
+            sharedKind = null,
             returnToScanner = false
         )
     }
@@ -104,6 +114,7 @@ class DocShiftViewModel : ViewModel() {
             _uiState.value = _uiState.value.copy(
                 screen = Screen.ScanToPdf,
                 sharedUris = emptyList(),
+                sharedKind = null,
                 returnToScanner = false,
                 showScanReview = true
             )
@@ -114,31 +125,4 @@ class DocShiftViewModel : ViewModel() {
         }
     }
 
-    private fun extractSharedContent(intent: Intent?): Pair<Screen, List<Uri>>? {
-        intent ?: return null
-
-        return when (intent.action) {
-            Intent.ACTION_SEND -> {
-                val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                uri?.let {
-                    when {
-                        intent.type?.startsWith("image") == true ->
-                            Screen.SharedChooser to listOf(it)
-
-                        intent.type == "application/pdf" ->
-                            Screen.PdfCompress to listOf(it)
-
-                        else -> null
-                    }
-                }
-            }
-
-            Intent.ACTION_SEND_MULTIPLE -> {
-                val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-                if (!uris.isNullOrEmpty()) Screen.SharedChooser to uris else null
-            }
-
-            else -> null
-        }
-    }
 }

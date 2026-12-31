@@ -17,6 +17,12 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 - Manual width and height
 - Resize first, then compress to a target size
 
+### Share into DocShift
+- Shared images: Vault, Reduce image size, Resize image, Image to PDF
+- Shared PDFs: Vault, Reduce PDF size, Resize PDF, PDF to image, Organize PDF, Merge PDFs
+- Multiple PDFs can be imported into Vault or merged together; select one of the received documents for single-PDF tools
+- Resize PDF changes paper dimensions (A3, A4, A5, Letter, Legal), fitting the whole page in portrait, landscape, or original orientation. The resized copy is image-based.
+
 ### PDF Size Reduction
 - Reduce PDF file size to a selected target
 - Common target presets from 100 KB to 2 MB

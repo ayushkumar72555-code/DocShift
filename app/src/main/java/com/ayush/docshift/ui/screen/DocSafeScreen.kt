@@ -49,12 +49,12 @@ import java.io.File
 import java.util.Locale
 
 @Composable
-fun DocSafeScreen(context: ComponentActivity, initialPdf: Uri? = null, onBack: () -> Unit) {
+fun DocSafeScreen(context: ComponentActivity, initialUris: List<Uri> = emptyList(), onBack: () -> Unit) {
     val lock = rememberVaultLock(context)
     var documents by remember { mutableStateOf<List<SafeDocument>>(emptyList()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
-    var confirmScanImport by rememberSaveable(initialPdf) { mutableStateOf(initialPdf != null) }
+    var confirmSharedImport by rememberSaveable(initialUris) { mutableStateOf(initialUris.isNotEmpty()) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     val scope = rememberCoroutineScope()
@@ -157,20 +157,20 @@ fun DocSafeScreen(context: ComponentActivity, initialPdf: Uri? = null, onBack: (
         return
     }
 
-    if (confirmScanImport && initialPdf != null) {
+    if (confirmSharedImport && initialUris.isNotEmpty()) {
         AlertDialog(
-            onDismissRequest = { confirmScanImport = false },
-            title = { Text("Add scan to Vault?") },
-            text = { Text("Keep a private copy of this PDF in Vault.") },
+            onDismissRequest = { confirmSharedImport = false },
+            title = { Text("Add files to Vault?") },
+            text = { Text("Keep a private copy of ${initialUris.size} file(s) in Vault. The originals stay where they are.") },
             confirmButton = {
                 TextButton(enabled = !isLoading, onClick = {
                     if (lock.unlocked) {
-                        confirmScanImport = false
-                        importDocuments(listOf(initialPdf))
+                        confirmSharedImport = false
+                        importDocuments(initialUris)
                     }
-                }) { Text("Add PDF") }
+                }) { Text(if (initialUris.size == 1) "Add file" else "Add files") }
             },
-            dismissButton = { TextButton(onClick = { confirmScanImport = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmSharedImport = false }) { Text("Cancel") } }
         )
     }
 

@@ -33,6 +33,8 @@ import com.ayush.docshift.ui.screen.DocSafeScreen
 import com.ayush.docshift.ui.screen.HomeScreen
 import com.ayush.docshift.ui.screen.ImageToPdfScreen
 import com.ayush.docshift.ui.screen.PdfCompressScreen
+import com.ayush.docshift.ui.screen.PdfResizeScreen
+import com.ayush.docshift.ui.screen.SharedFileKind
 import com.ayush.docshift.ui.screen.PdfMergeScreen
 import com.ayush.docshift.ui.screen.PdfOrganizeScreen
 import com.ayush.docshift.ui.screen.PdfToImageScreen
@@ -91,10 +93,9 @@ class MainActivity : ComponentActivity() {
                         when (target) {
                             null -> Unit
                             Screen.SharedChooser -> SharedActionChooserScreen(
-                                imageUris = uiState.sharedUris,
-                                onCompress = { viewModel.selectSharedAction(Screen.Compress) },
-                                onResize = { viewModel.selectSharedAction(Screen.Resize) },
-                                onImageToPdf = { viewModel.selectSharedAction(Screen.ImageToPdf) },
+                                uris = uiState.sharedUris,
+                                kind = uiState.sharedKind ?: SharedFileKind.Image,
+                                onSelect = viewModel::selectSharedAction,
                                 onBack = viewModel::goHome
                             )
 
@@ -117,7 +118,7 @@ class MainActivity : ComponentActivity() {
                                 if (screen == Screen.DocSafe) {
                                     DocSafeScreen(
                                         context = this@MainActivity,
-                                        initialPdf = uiState.sharedUris.firstOrNull(),
+                                        initialUris = uiState.sharedUris,
                                         onBack = viewModel::goBack
                                     )
                                 }
@@ -143,12 +144,17 @@ class MainActivity : ComponentActivity() {
                                 onBack = viewModel::goBack
                             )
 
+                            Screen.PdfResize -> PdfResizeScreen(
+                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                onBack = viewModel::goBack
+                            )
+
                             Screen.PdfOrganize -> PdfOrganizeScreen(
                                 initialPdf = uiState.sharedUris.firstOrNull(),
                                 onBack = viewModel::goBack
                             )
                             Screen.PdfMerge -> PdfMergeScreen(
-                                initialPdf = uiState.sharedUris.firstOrNull(),
+                                initialPdfs = uiState.sharedUris,
                                 onBack = viewModel::goBack
                             )
                             Screen.ScanToPdf -> {
