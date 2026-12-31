@@ -21,9 +21,15 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 - Reduce PDF file size to a selected target
 - Common target presets from 100 KB to 2 MB
 - Multi-page PDF processing
-- Page-by-page progress
+- Optimization-pass progress
 - Save or share the compressed PDF
-- PDFs are re-rendered for compression, so interactive PDF features such as editable form fields and links are not preserved
+- Structure-preserving optimization (no page rasterization): text, vector graphics, links, and page dimensions remain intact where supported
+- Lossless, Image optimized, High quality, Balanced and Maximum compression modes
+- Lossy passes recompress only eligible RGB JPEG images at their original resolution; complex images and low-level PDF content are not flattened
+- Before/after page previews and explicit confirmation if the best valid result exceeds the target
+- Original files are never overwritten; signed files are copied unchanged, and encrypted files require an unlocked copy
+
+PDF compression uses [PDFBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) (Apache-2.0), selected for Android-compatible PDF object editing without an AGPL/commercial dependency. iText and MuPDF offer object-level PDF processing but have AGPL/commercial licensing; native tools would require additional Android build integration. Already-optimized PDFs, very large or complex images, and strict targets may see little reduction. The preview and image similarity checks are safeguards, not guarantees of OCR quality or preservation of every specialized PDF feature.
 
 ### PDF Tools
 - Convert images to PDF

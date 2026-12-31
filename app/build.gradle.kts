@@ -32,6 +32,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    packaging {
+        resources {
+            merges += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES")
+        }
+    }
+
     buildFeatures {
         compose = true
     }
@@ -57,6 +63,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation(libs.material)
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.camera:camera-camera2:1.5.3")
