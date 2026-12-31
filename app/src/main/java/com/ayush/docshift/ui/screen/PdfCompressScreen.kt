@@ -50,7 +50,6 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
     var isSaving by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<PdfCompressor.Result?>(null) }
     val resultFile = result?.file
-    var acceptBest by remember(result) { mutableStateOf(false) }
     // Output stays in the cache for sharing; the temporary input snapshot is no
     // longer needed when the result changes or this screen leaves composition.
     DisposableEffect(result) {
@@ -163,36 +162,15 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 val finalSize = file.length()
                 val saved = sourceSize - finalSize
                 val percent = if (sourceSize > 0) saved * 100 / sourceSize else 0
-                val canExport = (!outcome.requiresBestAcceptance && !outcome.rasterized) || acceptBest
                 SectionCard("Before and after") {
                     PdfComparison(outcome)
                 }
                 SectionCard("Result") {
                     Text("Original · " + FormatUtils.formatSize(sourceSize))
-                    Text("Final size · " + FormatUtils.formatSize(finalSize) + " (" + "%,d".format(finalSize) + " bytes)")
+                    Text("Final size · " + FormatUtils.formatSize(finalSize))
                     outcome.targetBytes?.let { Text("Target · " + FormatUtils.formatSize(it)) }
                     if (sourceSize > 0 && saved >= 0) {
                         Text("Saved · " + FormatUtils.formatSize(saved) + " (" + percent + "%)", fontWeight = FontWeight.Bold)
-                    }
-                    if (outcome.signed) {
-                        Text("Digitally signed PDF kept unchanged to avoid invalidating signatures.")
-                    } else if (outcome.rasterized) {
-                        Text("Pages converted to images to reduce size. Text selection, links, forms and other interactive content were lost. Fine details may be blurry. Review every page before saving.")
-                    } else if (outcome.unchanged) {
-                        Text("No smaller candidate passed the safety checks. This PDF may already be optimized or contain unsupported image types. Original bytes were kept.")
-                    } else if (outcome.resizedImages) {
-                        Text("Large embedded images were resized and compressed. Review fine text in the previews before saving.")
-                    } else if (outcome.optimizedImages) {
-                        Text("Embedded images compressed at their original resolution. Review the previews before saving.")
-                    } else {
-                        Text("Lossless optimization; no image quality reduction.")
-                    }
-                    if (outcome.targetBytes != null) {
-                        Text(if (outcome.targetMet) "Target achieved." else "Target not reached. This is the smallest valid result found; very small targets may be below PDF overhead.")
-                    }
-                    if ((outcome.requiresBestAcceptance || outcome.rasterized) && !acceptBest) {
-                        Text(if (outcome.rasterized) "Accept the image-based PDF after reviewing the previews to enable saving and sharing." else "Accept the best available PDF to enable saving and sharing.")
-                        SecondaryAction(if (outcome.rasterized) "Accept image-based PDF" else "Use best available PDF", !isSaving) { acceptBest = true }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
@@ -213,9 +191,9 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                                 }
                             },
                             modifier = Modifier.weight(1f),
-                            enabled = canExport && !isSaving && !saveConfirmed
+                            enabled = !isSaving && !saveConfirmed
                         ) { SaveLabel(saveConfirmed, if (isSaving) "Saving…" else "Save") }
-                        OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, enabled = canExport && !isSaving) { Text("Share") }
+                        OutlinedButton(onClick = { DownloadSaver.share(context, FileProvider.getUriForFile(context, context.packageName + ".provider", file)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, enabled = !isSaving) { Text("Share") }
                     }
                 }
             }
