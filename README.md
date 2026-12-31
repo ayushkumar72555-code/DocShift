@@ -23,14 +23,13 @@ DocShift is a lightweight Android utility app for working with images and PDFs c
 - Multi-page PDF processing
 - Optimization-pass progress
 - Save or share the compressed PDF
-- Compression-type optimization (no page rasterization): text, vector graphics, links, and page dimensions remain intact where supported
-- Lossless, Image optimized, High quality, Balanced and Maximum compression modes
-- Lossy passes recompress eligible RGB and grayscale JPEG/Flate images; the strongest pass may conservatively resize oversized embedded scans. Complex images and PDF page content are not flattened in compression-type modes
-- Target size mode first tries structure-preserving passes, then progressively lower-resolution page images until the requested size is reached or the smallest valid candidate is found
-- Before/after page previews and explicit confirmation for image-based PDFs or unmet targets; rasterization loses selectable text, vectors, links and interactive content
+- Structure-preserving passes keep text, vector graphics, links, and page dimensions intact where supported
+- Image optimization recompresses eligible RGB and grayscale JPEG/Flate images and may conservatively resize oversized embedded scans
+- Target-size compression first tries structure-preserving passes, then progressively lower-resolution page images until the requested size is reached or the smallest valid candidate is found
+- Compressed preview by default, with original and side-by-side comparison available; explicit confirmation for image-based PDFs or unmet targets; rasterization loses selectable text, vectors, links and interactive content
 - Original files are never overwritten; signed files are copied unchanged, and encrypted files require an unlocked copy
 
-PDF compression uses [PDFBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) (Apache-2.0), selected for Android-compatible PDF object editing without an AGPL/commercial dependency. iText and MuPDF offer object-level PDF processing but have AGPL/commercial licensing; native tools would require additional Android build integration. Structure-preserving modes may see little reduction on already-optimized or complex PDFs. Target size mode uses Android PdfRenderer and a compact image-based PDF writer as a fallback. A target below PDF container overhead may be impossible, and very small sizes can severely reduce readability. The preview and image similarity checks are safeguards, not guarantees of OCR quality or preservation of every specialized PDF feature.
+PDF compression uses [PDFBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) (Apache-2.0), selected for Android-compatible PDF object editing without an AGPL/commercial dependency. iText and MuPDF offer object-level PDF processing but have AGPL/commercial licensing; native tools would require additional Android build integration. Structure-preserving passes may see little reduction on already-optimized or complex PDFs. Target-size compression uses Android PdfRenderer and a compact image-based PDF writer as a fallback. A target below PDF container overhead may be impossible, and very small sizes can severely reduce readability. The preview and image similarity checks are safeguards, not guarantees of OCR quality or preservation of every specialized PDF feature.
 
 ### PDF Tools
 - Convert images to PDF

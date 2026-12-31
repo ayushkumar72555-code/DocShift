@@ -32,11 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class PdfCompressionMethod(val label: String) {
-    Type("Compression type"),
-    Target("Target size")
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Unit) {
@@ -44,13 +39,9 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val presets = listOf("100", "200", "500", "1000", "2000")
-    val modes = PdfCompressor.CompressionMode.entries
     var selectedPdf by remember { mutableStateOf(initialPdf) }
-    var method by remember { mutableStateOf(PdfCompressionMethod.Type) }
     var targetSize by remember { mutableStateOf("500") }
     var expanded by remember { mutableStateOf(false) }
-    var modeExpanded by remember { mutableStateOf(false) }
-    var compressionMode by remember { mutableStateOf(PdfCompressor.CompressionMode.Balanced) }
     var originalSize by remember { mutableStateOf(0L) }
     var progress by remember { mutableStateOf(0) }
     var totalPages by remember { mutableStateOf(0) }
@@ -89,84 +80,36 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 SecondaryAction("Select PDF", !isProcessing && !isSaving) { picker.launch("application/pdf") }
             }
             SectionCard("Compression settings") {
+                ExposedDropdownMenuBox(expanded, { if (!isProcessing && !isSaving) expanded = !expanded }) {
+                    OutlinedTextField(
+                        value = targetSize,
+                        onValueChange = { targetSize = it.filter(Char::isDigit); result = null },
+                        enabled = !isProcessing && !isSaving,
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        label = { Text("Target size (KB)") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
+                    )
+                    ExposedDropdownMenu(expanded, { expanded = false }) {
+                        presets.forEach { preset -> DropdownMenuItem(text = { Text(preset + " KB") }, onClick = { targetSize = preset; expanded = false; result = null }) }
+                    }
+                }
                 Text(
-                    "Compression type preserves text, vectors and links. Target size may flatten pages.",
+                    "Compression tries to preserve text, vectors and links first. To reach smaller targets, pages may be converted to images and reduced in resolution.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PdfCompressionMethod.entries.forEach { option ->
-                        FilterChip(
-                            selected = method == option,
-                            onClick = {
-                                if (method != option) {
-                                    method = option
-                                    modeExpanded = false
-                                    expanded = false
-                                    result = null
-                                }
-                            },
-                            enabled = !isProcessing && !isSaving,
-                            label = { Text(option.label) }
-                        )
-                    }
-                }
-                if (method == PdfCompressionMethod.Type) {
-                    ExposedDropdownMenuBox(modeExpanded, { if (!isProcessing && !isSaving) modeExpanded = !modeExpanded }) {
-                        OutlinedTextField(
-                            value = compressionMode.label,
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = !isProcessing && !isSaving,
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
-                            label = { Text("Compression type") },
-                            supportingText = { Text(compressionMode.description) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(modeExpanded) }
-                        )
-                        ExposedDropdownMenu(modeExpanded, { modeExpanded = false }) {
-                            modes.forEach { mode ->
-                                DropdownMenuItem(text = { Column {
-                                    Text(mode.label, fontWeight = FontWeight.Medium)
-                                    Text(mode.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } }, onClick = { compressionMode = mode; modeExpanded = false; result = null })
-                            }
-                        }
-                    }
-                } else {
-                    ExposedDropdownMenuBox(expanded, { if (!isProcessing && !isSaving) expanded = !expanded }) {
-                        OutlinedTextField(
-                            value = targetSize,
-                            onValueChange = { targetSize = it.filter(Char::isDigit); result = null },
-                            enabled = !isProcessing && !isSaving,
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            label = { Text("Target size (KB)") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
-                        )
-                        ExposedDropdownMenu(expanded, { expanded = false }) {
-                            presets.forEach { preset -> DropdownMenuItem(text = { Text(preset + " KB") }, onClick = { targetSize = preset; expanded = false; result = null }) }
-                        }
-                    }
-                    Text(
-                        "Target size prioritizes the file limit. If normal compression cannot reach it, pages may be converted to images and reduced in resolution. Text selection, links and forms may be lost.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
             SavedPresets(
                 PresetTool.PdfCompress,
-                mapOf("method" to method.name, "targetKb" to targetSize, "mode" to compressionMode.name),
-                enabled = !isProcessing && !isSaving, canSave = method == PdfCompressionMethod.Type || (targetSize.toIntOrNull() ?: 0) > 0
+                mapOf("targetKb" to targetSize),
+                enabled = !isProcessing && !isSaving, canSave = (targetSize.toIntOrNull() ?: 0) > 0
             ) { preset ->
-                targetSize = preset.optString("targetKb", targetSize)
-                // Older presets always had a target; keep both saved values available.
-                method = PdfCompressionMethod.entries.firstOrNull { it.name == preset.optString("method") }
-                    ?: if ((targetSize.toIntOrNull() ?: 0) > 0) PdfCompressionMethod.Target else PdfCompressionMethod.Type
+                // Legacy presets may still include method and mode; only the stored target applies.
+                val savedTarget = preset.optString("targetKb", targetSize)
+                targetSize = savedTarget.takeIf { (it.toIntOrNull() ?: 0) > 0 } ?: "500"
                 expanded = false
-                modeExpanded = false
-                compressionMode = modes.firstOrNull { it.name == preset.optString("mode") } ?: compressionMode
                 result = null
             }
             if (isProcessing) SectionCard("Progress") {
@@ -182,10 +125,9 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
             }
             PrimaryAction(if (isProcessing) "Compressing…" else "Reduce PDF size", selectedPdf != null && !isProcessing && !isSaving) {
                 keyboard?.hide()
-                val useTarget = method == PdfCompressionMethod.Target
-                val kb = if (useTarget) targetSize.toIntOrNull() else null
+                val kb = targetSize.toIntOrNull()
                 val uri = selectedPdf ?: return@PrimaryAction
-                if (useTarget && (kb == null || kb <= 0)) {
+                if (kb == null || kb <= 0) {
                     Toast.makeText(context, "Enter a valid target size", Toast.LENGTH_SHORT).show()
                     return@PrimaryAction
                 }
@@ -193,7 +135,6 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 result = null
                 progress = 0
                 totalPages = 0
-                val mode = compressionMode
                 compressionJob = scope.launch {
                     try {
                         result = withContext(Dispatchers.IO) {
@@ -204,11 +145,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                                     totalPages = total
                                 }
                             }
-                            if (kb == null) {
-                                PdfCompressor.compressByType(context, uri, mode, outputDir, onProgress)
-                            } else {
-                                PdfCompressor.compressToTarget(context, uri, kb, outputDir, onProgress)
-                            }
+                            PdfCompressor.compressToTarget(context, uri, kb, outputDir, onProgress)
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -289,14 +226,14 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
 @Composable
 private fun PdfComparison(result: PdfCompressor.Result) {
     var page by remember(result) { mutableIntStateOf(0) }
-    var view by remember(result) { mutableStateOf("Compare") }
+    var view by remember(result) { mutableStateOf("Compressed") }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(onClick = { page-- }, enabled = page > 0) { Text("Previous") }
         Text("Page ${page + 1} of ${result.pageCount}", modifier = Modifier.padding(top = 14.dp))
         TextButton(onClick = { page++ }, enabled = page + 1 < result.pageCount) { Text("Next") }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf("Compare", "Original", "Compressed").forEach { option ->
+        listOf("Compressed", "Original", "Compare").forEach { option ->
             FilterChip(selected = view == option, onClick = { view = option }, label = { Text(option) })
         }
     }
