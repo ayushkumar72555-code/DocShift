@@ -32,7 +32,7 @@ DocShift brings image processing, PDF utilities, document scanning and a private
 
 - **Reduce PDF Size:** enter a custom target in KB or use 100 KB–2 MB presets. The engine first optimizes PDF streams and eligible embedded images to preserve content where possible. If needed, adaptive page rasterization progressively reduces image resolution to approach the target. Progress can be cancelled.
 - **Compression previews:** browse pages with Compressed selected by default, switch to Original or Compare, and review original, final, target and saved sizes. Save or share directly.
-- **Resize PDF:** share a PDF into DocShift and choose Resize PDF to fit pages to A3, A4, A5, Letter or Legal, with portrait, landscape or original orientation. This changes page dimensions, not the requested file size.
+- **Resize PDF:** open the Resize PDF tile on Home or share a PDF into DocShift and choose Resize PDF to fit pages to A3, A4, A5, Letter or Legal, with portrait, landscape or original orientation. This changes page dimensions, not the requested file size.
 - **PDF to Image:** export all pages or a custom page range as PNG or JPEG. Choose 72, 150 or 300 DPI settings and save or share individual or multiple pages.
 - **Organize PDF:** reorder, rotate, remove and extract pages. Drag to reorder, swipe right to remove, undo removal or reset the page order before exporting.
 - **Merge PDFs:** combine two or more documents in your chosen order. Add files through the picker or Android Share, rearrange them and save the merged copy.

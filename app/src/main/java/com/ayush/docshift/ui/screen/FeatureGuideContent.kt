@@ -65,7 +65,7 @@ internal val featureGuideSections = listOf(
         GuideLesson(
             "resize-pdf", "Resize PDF", "Change the physical paper size of PDF pages.",
             listOf(
-                "Share a PDF from your file manager or another app to DocShift and choose Resize PDF.",
+                "Open Resize PDF from the Home screen and select a PDF, or share a PDF into DocShift and choose Resize PDF.",
                 "Select A3, A4, A5, Letter or Legal paper size.",
                 "Choose Match original, Portrait or Landscape orientation.",
                 "Tap Resize PDF, then Save or Share the resized document."

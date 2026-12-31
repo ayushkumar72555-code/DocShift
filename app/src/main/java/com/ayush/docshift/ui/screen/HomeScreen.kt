@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -41,11 +40,24 @@ import androidx.compose.ui.unit.dp
 import com.ayush.docshift.ui.theme.glassBorder
 import com.ayush.docshift.ui.theme.glassLens
 
-private data class ToolTile(
+internal data class ToolTile(
     val title: String,
     val description: String,
     val screen: Screen,
     @DrawableRes val icon: Int
+)
+
+internal val homeToolTiles = listOf(
+    ToolTile("Vault", "Keep private copies of files on this device.", Screen.DocSafe, R.drawable.ic_tile_vault),
+    ToolTile("Reduce Image Size", "Compress images to a target file size.", Screen.Compress, R.drawable.ic_tile_compress_image),
+    ToolTile("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize, R.drawable.ic_tile_resize),
+    ToolTile("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress, R.drawable.ic_tile_compress_pdf),
+    ToolTile("Resize PDF", "Change paper size and page orientation.", Screen.PdfResize, R.drawable.ic_tile_resize_pdf),
+    ToolTile("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf, R.drawable.ic_tile_image_to_pdf),
+    ToolTile("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage, R.drawable.ic_tile_pdf_to_image),
+    ToolTile("Organize PDF", "Reorder, rotate, or extract pages.", Screen.PdfOrganize, R.drawable.ic_tile_organize_pdf),
+    ToolTile("Merge PDFs", "Combine multiple PDFs in order.", Screen.PdfMerge, R.drawable.ic_tile_merge_pdf),
+    ToolTile("Scan to PDF", "Capture and straighten pages.", Screen.ScanToPdf, R.drawable.ic_tile_scan_pdf)
 )
 
 @Composable
@@ -56,24 +68,13 @@ fun HomeScreen(
     onGuide: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val defaultTiles = listOf(
-        ToolTile("Vault", "Keep private copies of files on this device.", Screen.DocSafe, R.drawable.ic_tile_vault),
-        ToolTile("Reduce Image Size", "Compress images to a target file size.", Screen.Compress, R.drawable.ic_tile_compress_image),
-        ToolTile("Resize Image", "Set dimensions in pixels, cm or inches.", Screen.Resize, R.drawable.ic_tile_resize),
-        ToolTile("Reduce PDF Size", "Shrink PDFs to a precise target size.", Screen.PdfCompress, R.drawable.ic_tile_compress_pdf),
-        ToolTile("Image → PDF", "Combine images into one PDF.", Screen.ImageToPdf, R.drawable.ic_tile_image_to_pdf),
-        ToolTile("PDF → Image", "Export PDF pages as images.", Screen.PdfToImage, R.drawable.ic_tile_pdf_to_image),
-        ToolTile("Organize PDF", "Reorder, rotate, or extract pages.", Screen.PdfOrganize, R.drawable.ic_tile_organize_pdf),
-        ToolTile("Merge PDFs", "Combine multiple PDFs in order.", Screen.PdfMerge, R.drawable.ic_tile_merge_pdf),
-        ToolTile("Scan to PDF", "Capture and straighten pages.", Screen.ScanToPdf, R.drawable.ic_tile_scan_pdf)
-    )
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("home_tile_order", android.content.Context.MODE_PRIVATE) }
     fun stableKey(tile: ToolTile): String = context.resources.getResourceEntryName(tile.icon)
     var tiles by remember(preferences) {
-        val byKey = defaultTiles.associateBy(::stableKey)
+        val byKey = homeToolTiles.associateBy(::stableKey)
         val saved = preferences.getString("order", "").orEmpty().split(',').distinct().mapNotNull(byKey::get)
-        mutableStateOf(saved + defaultTiles.filterNot { it in saved })
+        mutableStateOf(saved + homeToolTiles.filterNot { it in saved })
     }
     val gridState = rememberLazyGridState()
     val drag = remember { ReorderDrag() }
@@ -157,7 +158,6 @@ fun HomeScreen(
                 val columns = if (maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f) 1 else 2
                 val extraFontScale = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
                 val tileHeight = 184.dp + 94.dp * extraFontScale
-                val vaultHeight = 112.dp + 68.dp * extraFontScale
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize().reorderOnHold(
@@ -176,10 +176,8 @@ fun HomeScreen(
                 ) {
                     items(
                         tiles,
-                        key = { it.icon },
-                        span = { tile -> GridItemSpan(if (tile.screen == Screen.DocSafe) maxLineSpan else 1) }
+                        key = { it.icon }
                     ) { (title, description, screen, icon) ->
-                        val isVault = screen == Screen.DocSafe
                         val interactions = remember(screen) { MutableInteractionSource() }
                         val pressed by interactions.collectIsPressedAsState()
                         val scale by animateFloatAsState(
@@ -197,7 +195,7 @@ fun HomeScreen(
                         Card(
                             onClick = { onSelect(screen) },
                             interactionSource = interactions,
-                            modifier = movement.fillMaxWidth().height(if (isVault) vaultHeight else tileHeight).semantics {
+                            modifier = movement.fillMaxWidth().height(tileHeight).semantics {
                                 customActions = listOf(
                                     CustomAccessibilityAction("Move tile earlier") { shift(-1) },
                                     CustomAccessibilityAction("Move tile later") { shift(1) }
@@ -214,22 +212,12 @@ fun HomeScreen(
                             )
                         ) {
                             val content = Modifier.fillMaxSize().glassLens(pressed).padding(16.dp)
-                            if (isVault) {
-                                Row(content, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(content, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     TileIcon(icon)
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        TileText(title, description)
-                                    }
                                     TileChevron()
                                 }
-                            } else {
-                                Column(content, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        TileIcon(icon)
-                                        TileChevron()
-                                    }
-                                    TileText(title, description)
-                                }
+                                TileText(title, description)
                             }
                         }
                     }

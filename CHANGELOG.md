@@ -7,6 +7,13 @@ and this project adheres to Semantic Versioning.
 
 ---
 
+## [Unreleased]
+
+- Add Resize PDF to the Home grid and use an equal-sized tile for Vault alongside all other tools.
+- Update the in-app Resize PDF guide to describe the Home entry point.
+
+---
+
 ## [2.2.2] – 2026-12-31
 
 A major update from v1.2.1, turning DocShift into a broader offline document toolkit.
