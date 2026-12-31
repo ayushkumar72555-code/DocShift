@@ -1,12 +1,21 @@
 # DocShift
 
-**Version 2.2.2 · Android 10+ · Offline document and image toolkit**
+**Version 2.2.3 · Android 10+ · Offline document and image toolkit**
 
 DocShift brings image processing, PDF utilities, document scanning and a private Vault together in one lightweight Android app. All document processing takes place on the device; no account or cloud upload is required.
 
-[Latest release](https://github.com/ayushkumar72555-code/DocShift/releases/tag/v2.2.2) · [Changelog](CHANGELOG.md) · [Compare v1.2.1 → v2.2.2](https://github.com/ayushkumar72555-code/DocShift/compare/v1.2.1...v2.2.2)
+[Latest release](https://github.com/ayushkumar72555-code/DocShift/releases/tag/v2.2.3) · [Changelog](CHANGELOG.md) · [Compare v1.2.1 → v2.2.2](https://github.com/ayushkumar72555-code/DocShift/compare/v1.2.1...v2.2.2)
 
-## What's new in v2.2.2
+## What's new in v2.2.3
+
+- Resize PDF is now accessible directly from its own Home tile.
+- The Vault tile matches all other tools in size and appearance.
+- All ten tools form a consistent, reorderable grid; saved tile order is retained.
+- The Resize PDF help tutorial reflects the new shortcut.
+
+[Compare v2.2.2 → v2.2.3](https://github.com/ayushkumar72555-code/DocShift/compare/v2.2.2...v2.2.3)
+
+## Major feature changes introduced in v2.2.2
 
 | Feature | v1.2.1 | v2.2.2 |
 | --- | --- | --- |

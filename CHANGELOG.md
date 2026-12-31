@@ -7,10 +7,21 @@ and this project adheres to Semantic Versioning.
 
 ---
 
-## [Unreleased]
+## [2.2.3] – 2026-12-31
 
-- Add Resize PDF to the Home grid and use an equal-sized tile for Vault alongside all other tools.
-- Update the in-app Resize PDF guide to describe the Home entry point.
+A small Home screen improvement following v2.2.2.
+
+### Changed
+
+- **Resize PDF:** added a dedicated Home tile and icon, so the tool can be opened without sharing an existing PDF first.
+- **Vault:** now uses the same tile size and layout as every other tool.
+- **Home:** all ten tools use a consistent, reorderable grid; previously saved tile order is preserved.
+- Updated the Resize PDF tutorial and README to reflect the new Home shortcut.
+- Added a regression test verifying all ten tools have exactly one Home tile with a unique icon.
+
+Version name is 2.2.3; Android version code increments to 5. All existing tool functionality is unchanged.
+
+**Full changelog:** [v2.2.2...v2.2.3](https://github.com/ayushkumar72555-code/DocShift/compare/v2.2.2...v2.2.3)
 
 ---
 
