@@ -112,7 +112,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onGuide) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "Gesture guide")
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = "DocShift feature guide")
                     }
                     val moonAlpha by animateFloatAsState(
                         if (darkMode) 1f else 0f, tween(180), label = "Theme icon"

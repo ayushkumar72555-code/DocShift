@@ -72,10 +72,10 @@ fun TutorialScreen(gesturesOnly: Boolean = false, onFinish: () -> Unit) {
 }
 
 private data class TutorialPage(val title: String, val detail: String, val demo: GestureDemo? = null)
-private enum class GestureDemo { Reorder, Remove, Home }
+internal enum class GestureDemo { Reorder, Remove, Home }
 
 @Composable
-private fun GesturePreview(demo: GestureDemo) {
+internal fun GesturePreview(demo: GestureDemo) {
     var replay by remember(demo) { mutableIntStateOf(0) }
     val motion = remember(demo) { Animatable(0f) }
     LaunchedEffect(demo, replay) {

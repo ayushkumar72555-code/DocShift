@@ -44,6 +44,7 @@ import com.ayush.docshift.ui.screen.ScanToPdfScreen
 import com.ayush.docshift.scan.ScanDraftViewModel
 import com.ayush.docshift.ui.screen.SharedActionChooserScreen
 import com.ayush.docshift.ui.screen.TutorialScreen
+import com.ayush.docshift.ui.screen.FeatureGuideScreen
 import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.ayush.docshift.ui.theme.DocShiftTheme
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Tutorial -> TutorialScreen(
                                 onFinish = { viewModel.finishTutorial(this@MainActivity) }
                             )
-                            Screen.GestureGuide -> TutorialScreen(gesturesOnly = true, onFinish = viewModel::goHome)
+                            Screen.GestureGuide -> FeatureGuideScreen(onBack = viewModel::goHome)
 
                             Screen.Home -> HomeScreen(
                                 darkMode = darkMode,
