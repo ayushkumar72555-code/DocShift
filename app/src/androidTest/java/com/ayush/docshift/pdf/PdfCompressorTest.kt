@@ -126,23 +126,49 @@ class PdfCompressorTest {
         try { assertTrue(preview.width > 0 && preview.height > 0) } finally { preview.recycle() }
     }
 
-    @Test fun impossibleTargetReturnsBestReadableResultAndNeverUpsizes() = runBlocking {
+    private val targetPassCount get() = 5 + PdfCompressionPolicy.targetRasterPasses.size
+
+    @Test fun impossibleTargetReturnsSmallestValidResultAndNeverUpsizes() = runBlocking {
         val source = fixture(true)
         val bytes = source.readBytes()
         val passes = mutableListOf<Pair<Int, Int>>()
         val result = compressToTarget(source, 1) { pass, total -> passes += pass to total }
-        assertEquals((1..5).map { it to 5 }, passes)
+        assertEquals((1..targetPassCount).map { it to targetPassCount }, passes)
         assertFalse(result.targetMet)
         assertTrue(result.requiresBestAcceptance)
+        assertTrue(result.rasterized)
         assertTrue(result.file.length() in 1..source.length())
-        assertStructure(source, result.file)
-        PDDocument.load(result.file).use { document ->
-            val resources = document.getPage(0).resources
-            val image = resources.getXObject(resources.xObjectNames.first()) as PDImageXObject
-            assertEquals(800, image.width)
-            assertEquals(800, image.height)
-        }
+        validateReadable(result.file, 2, {}, source, compareAppearance = false)
         assertArrayEquals(bytes, source.readBytes())
+    }
+
+    @Test fun vectorHeavyPdfReachesTargetWithRasterFallback() = runBlocking {
+        val source = File(directory, "vector_heavy.pdf")
+        PDDocument().use { document ->
+            val random = java.util.Random(7)
+            repeat(7) {
+                val page = PDPage(PDRectangle.LETTER)
+                document.addPage(page)
+                PDPageContentStream(document, page).use { content ->
+                    // Thousands of distinct vector operators resist lossless compression.
+                    repeat(12000) {
+                        val x = 35f + random.nextFloat() * 220f
+                        val y = 90f + random.nextFloat() * 600f
+                        content.addRect(x, y, 2f, 2f)
+                        content.fill()
+                    }
+                }
+            }
+            document.save(source)
+        }
+        val original = source.readBytes()
+        assertTrue(source.length() > 500 * 1024L)
+        val result = compressToTarget(source, 500)
+        assertTrue("Expected flattening when ordinary compression cannot meet the target", result.rasterized)
+        assertTrue("Expected at most 500 KB, got ${result.file.length()}", result.targetMet)
+        assertTrue(result.file.length() <= 500 * 1024L)
+        validateReadable(result.file, 7, {}, source, compareAppearance = false)
+        assertArrayEquals(original, source.readBytes())
     }
 
     @Test fun targetStopsAtFirstSafePassThatMeetsIt() = runBlocking {
@@ -154,7 +180,7 @@ class PdfCompressorTest {
         assertTrue(source.length() > targetKb * 1024L)
         val passes = mutableListOf<Pair<Int, Int>>()
         val result = compressToTarget(source, targetKb) { pass, total -> passes += pass to total }
-        assertEquals(listOf(1 to 5), passes)
+        assertEquals(listOf(1 to targetPassCount), passes)
         assertTrue(result.targetMet)
         assertFalse(result.requiresBestAcceptance)
         assertFalse(result.optimizedImages)
@@ -201,7 +227,10 @@ class PdfCompressorTest {
             document.save(source)
         }
         val input = source.readBytes()
-        val result = compressToTarget(source, 500)
+        val result = PdfCompressor.compressByType(
+            context, Uri.fromFile(source), PdfCompressor.CompressionMode.Maximum, outputDir
+        ) { _, _ -> }
+        assertFalse(result.rasterized)
         assertTrue("Flate scan must produce a smaller image candidate", result.optimizedImages)
         assertTrue("Expected meaningful compression", result.file.length() < source.length() * 0.75)
         assertFalse(result.resizedImages)

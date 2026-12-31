@@ -19,7 +19,9 @@ internal class RasterPdfWriter(private val stream: FileOutputStream, pageCount: 
         write("] >>\nendobj\n")
     }
 
-    fun writePage(index: Int, width: Int, height: Int, imageWidth: Int, imageHeight: Int, jpeg: ByteArrayOutputStream) {
+    fun writePage(index: Int, width: Int, height: Int, imageWidth: Int, imageHeight: Int, jpeg: ByteArrayOutputStream,
+        losslessRgb: Boolean = false
+    ) {
         val page = pageId(index)
         val content = page + 1
         val image = page + 2
@@ -31,7 +33,7 @@ internal class RasterPdfWriter(private val stream: FileOutputStream, pageCount: 
         write("<< /Length ${paint.length} >>\nstream\n${paint}endstream\nendobj\n")
         objectStart(image)
         write("<< /Type /XObject /Subtype /Image /Width $imageWidth /Height $imageHeight " +
-            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size()} >>\nstream\n")
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /${if (losslessRgb) "FlateDecode" else "DCTDecode"} /Length ${jpeg.size()} >>\nstream\n")
         jpeg.writeTo(stream)
         write("\nendstream\nendobj\n")
     }

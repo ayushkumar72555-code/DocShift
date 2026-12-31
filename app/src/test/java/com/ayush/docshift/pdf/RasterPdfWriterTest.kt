@@ -35,4 +35,20 @@ class RasterPdfWriterTest {
             assertTrue(pdf.startsWith("$id 0 obj\n", offset))
         }
     }
+    @Test
+    fun writesLosslessRgbImageWithCorrectFilter() {
+        val file = directory.newFile("lossless.pdf")
+        val image = ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(image).use {
+            it.write(byteArrayOf(10, 20, 30))
+        }
+        file.outputStream().use { stream ->
+            val writer = RasterPdfWriter(stream, 1)
+            writer.writePage(0, 612, 792, 1, 1, image, losslessRgb = true)
+            writer.finish()
+        }
+        val pdf = file.readText(Charsets.ISO_8859_1)
+        assertTrue(pdf.contains("/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.size()}"))
+        assertTrue(pdf.contains("/MediaBox [0 0 612 792]"))
+    }
 }

@@ -90,7 +90,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
             }
             SectionCard("Compression settings") {
                 Text(
-                    "Compression preserves text, vectors, links and page dimensions.",
+                    "Compression type preserves text, vectors and links. Target size may flatten pages.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -149,7 +149,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                         }
                     }
                     Text(
-                        "DocShift tries progressively stronger passes. Some targets may be too small to reach while keeping the PDF readable.",
+                        "Target size prioritizes the file limit. If normal compression cannot reach it, pages may be converted to images and reduced in resolution. Text selection, links and forms may be lost.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -226,7 +226,7 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                 val finalSize = file.length()
                 val saved = sourceSize - finalSize
                 val percent = if (sourceSize > 0) saved * 100 / sourceSize else 0
-                val canExport = !outcome.requiresBestAcceptance || acceptBest
+                val canExport = (!outcome.requiresBestAcceptance && !outcome.rasterized) || acceptBest
                 SectionCard("Before and after") {
                     PdfComparison(outcome)
                 }
@@ -239,6 +239,8 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     }
                     if (outcome.signed) {
                         Text("Digitally signed PDF kept unchanged to avoid invalidating signatures.")
+                    } else if (outcome.rasterized) {
+                        Text("Pages converted to images to reduce size. Text selection, links, forms and other interactive content were lost. Fine details may be blurry. Review every page before saving.")
                     } else if (outcome.unchanged) {
                         Text("No smaller candidate passed the safety checks. This PDF may already be optimized or contain unsupported image types. Original bytes were kept.")
                     } else if (outcome.resizedImages) {
@@ -248,9 +250,12 @@ fun PdfCompressScreen(cacheDir: File, initialPdf: Uri? = null, onBack: () -> Uni
                     } else {
                         Text("Lossless optimization; no image quality reduction.")
                     }
-                    if (outcome.requiresBestAcceptance && !acceptBest) {
-                        Text("Accept the smallest valid result found to enable saving and sharing.")
-                        SecondaryAction("Use best available PDF", !isSaving) { acceptBest = true }
+                    if (outcome.targetBytes != null) {
+                        Text(if (outcome.targetMet) "Target achieved." else "Target not reached. This is the smallest valid result found; very small targets may be below PDF overhead.")
+                    }
+                    if ((outcome.requiresBestAcceptance || outcome.rasterized) && !acceptBest) {
+                        Text(if (outcome.rasterized) "Accept the image-based PDF after reviewing the previews to enable saving and sharing." else "Accept the best available PDF to enable saving and sharing.")
+                        SecondaryAction(if (outcome.rasterized) "Accept image-based PDF" else "Use best available PDF", !isSaving) { acceptBest = true }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(

@@ -42,7 +42,8 @@ object PdfCompressor {
         val pageCount: Int,
         val signed: Boolean,
         val optimizedImages: Boolean,
-        val resizedImages: Boolean
+        val resizedImages: Boolean,
+        val rasterized: Boolean = false
     ) {
         val targetMet: Boolean get() = targetBytes?.let { file.length() <= it } == true
         val requiresBestAcceptance: Boolean get() = targetBytes != null && !targetMet
@@ -115,7 +116,10 @@ object PdfCompressor {
             source.inputStream().use { input -> best.outputStream().use { copy(input, it, check) } }
             var optimizedImages = false
             var resizedImages = false
+            var rasterized = false
             val passes = listOf<Int?>(null) + qualities
+            val rasterPasses = if (target != null) PdfCompressionPolicy.targetRasterPasses else emptyList()
+            val totalPasses = passes.size + rasterPasses.size
             if (PdfCompressionPolicy.needsMorePasses(best.length(), target) && !signed) {
                 for ((index, quality) in passes.withIndex()) {
                     check()
@@ -150,8 +154,8 @@ object PdfCompressor {
                     }
                     check()
                     if (PdfCompressionPolicy.isSmaller(candidate.length(), best.length())) {
-                        // Reject a candidate that cannot be opened/rendered. Never fall back
-                        // to rasterizing pages, and never replace the input URI.
+                        // Reject structure-preserving candidates that cannot be rendered
+                        // or alter appearance. Never replace the input URI.
                         val readable = try {
                             validateReadable(candidate, pageCount, check, source)
                             true
@@ -167,13 +171,39 @@ object PdfCompressor {
                         }
                     }
                     candidate.delete()
-                    onProgress(index + 1, passes.size)
+                    onProgress(index + 1, totalPasses)
                     if (!PdfCompressionPolicy.needsMorePasses(best.length(), target)) break
+                }
+                // Target mode alone can sacrifice PDF structure and resolution, after
+                // exhausting all structure-preserving options. Keep the first pass that
+                // meets the budget and otherwise retain the smallest valid candidate.
+                if (target != null && best.length() > target) {
+                    for ((index, pass) in rasterPasses.withIndex()) {
+                        check()
+                        try {
+                            rasterizeForTarget(source, candidate, pass, check)
+                            if (PdfCompressionPolicy.isSmaller(candidate.length(), best.length())) {
+                                validateReadable(candidate, pageCount, check, source, compareAppearance = false)
+                                Files.move(candidate.toPath(), best.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                                rasterized = true
+                                optimizedImages = false
+                                resizedImages = false
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // A failed render is not a usable candidate. Keep the last valid result.
+                        } finally {
+                            candidate.delete()
+                        }
+                        onProgress(passes.size + index + 1, totalPasses)
+                        if (best.length() <= target) break
+                    }
                 }
             }
             check()
             completed = true
-            return Result(best, source, target, pageCount, signed, optimizedImages, resizedImages)
+            return Result(best, source, target, pageCount, signed, optimizedImages, resizedImages, rasterized)
         } catch (_: InvalidPasswordException) {
             throw IllegalArgumentException("Password-protected PDFs are not supported. Use an unlocked copy.")
         } finally {

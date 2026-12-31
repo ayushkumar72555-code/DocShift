@@ -18,6 +18,17 @@ internal object PdfCompressionPolicy {
             kotlin.math.ceil(height * scale.toDouble()).toInt()
     }
 
+    data class RasterPass(val dpi: Int, val jpegQuality: Int)
+
+    // Highest quality first; very small targets may require substantial loss of detail.
+    val targetRasterPasses = listOf(
+        RasterPass(240, 88), RasterPass(200, 82), RasterPass(170, 78),
+        RasterPass(140, 74), RasterPass(120, 68), RasterPass(96, 60),
+        RasterPass(72, 50), RasterPass(54, 40), RasterPass(36, 30),
+        RasterPass(24, 20), RasterPass(12, 12), RasterPass(6, 8),
+        RasterPass(1, 5)
+    )
+
     val targetQualities = listOf(95, 90, 84, MIN_JPEG_QUALITY)
 
     fun needsMorePasses(bestBytes: Long, targetBytes: Long?): Boolean =

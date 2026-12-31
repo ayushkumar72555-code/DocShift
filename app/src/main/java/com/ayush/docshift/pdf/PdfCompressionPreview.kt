@@ -8,7 +8,7 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 import kotlin.math.roundToInt
 
-private fun openRenderer(file: File): PdfRenderer {
+internal fun openRenderer(file: File): PdfRenderer {
     val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     return try { PdfRenderer(fd) } catch (error: Exception) { fd.close(); throw error }
 }
@@ -37,7 +37,7 @@ internal fun renderCompressionPreview(file: File, index: Int): Bitmap =
     }
 
 internal fun validateReadable(
-    file: File, expectedPages: Int, check: () -> Unit, original: File? = null
+    file: File, expectedPages: Int, check: () -> Unit, original: File? = null, compareAppearance: Boolean = true
 ) {
     openRenderer(file).use { renderer ->
         require(renderer.pageCount == expectedPages) { "PDF page count changed" }
@@ -55,13 +55,17 @@ internal fun validateReadable(
                             require(before.width == after.width && before.height == after.height) {
                                 "PDF page dimensions changed"
                             }
-                            val a = render(before, 1024)
-                            try {
-                                val b = render(after, 1024)
+                            if (!compareAppearance) {
+                                render(after, 96).recycle()
+                            } else {
+                                val a = render(before, 1024)
                                 try {
-                                    require(similarCompressionPixels(a, b, check)) { "PDF page appearance changed" }
-                                } finally { b.recycle() }
-                            } finally { a.recycle() }
+                                    val b = render(after, 1024)
+                                    try {
+                                        require(similarCompressionPixels(a, b, check)) { "PDF page appearance changed" }
+                                    } finally { b.recycle() }
+                                } finally { a.recycle() }
+                            }
                         }
                     }
                 }
