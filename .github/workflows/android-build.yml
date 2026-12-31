@@ -65,4 +65,24 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest --stacktrace
+          script: ./gradlew connectedDebugAndroidTest --stacktrace --info
+
+      - name: Print failing Android tests
+        if: failure()
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          for report in pathlib.Path("app/build/outputs/androidTest-results").rglob("TEST-*.xml"):
+              for case in ET.parse(report).iter("testcase"):
+                  for error in list(case.findall("failure")) + list(case.findall("error")):
+                      print(case.attrib, error.attrib, (error.text or "")[:8000])
+          PY
+      - name: Upload Android test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
+          if-no-files-found: warn
