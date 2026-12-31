@@ -11,8 +11,6 @@ import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.pdmodel.common.PDStream
-import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -244,6 +242,50 @@ object PdfCompressor {
         COSName.getPDFName("StructParent"), COSName.getPDFName("StructParents")
     )
 
+    private fun decodeOpaqueImage(
+        stream: COSStream, filter: COSName?, width: Int, height: Int, gray: Boolean, check: () -> Unit
+    ): Bitmap? {
+        if (filter == COSName.DCT_DECODE) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            stream.createRawInputStream().use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth != width || bounds.outHeight != height || bounds.outMimeType != "image/jpeg") return null
+            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            return stream.createRawInputStream().use { BitmapFactory.decodeStream(it, null, options) }
+        }
+        // PDFBox's stream decoder reverses Flate and PNG/TIFF predictors. Decode rows
+        // ourselves: PDFBox-Android 2.0.27's grayscale bitmap path uses gray as alpha,
+        // which can turn a gray sample white when Android unpremultiplies its channels.
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val components = if (gray) 1 else 3
+        val row = ByteArray(width * components)
+        val pixels = IntArray(width)
+        var completed = false
+        try {
+            stream.createInputStream().use { input ->
+                for (y in 0 until height) {
+                    check()
+                    var offset = 0
+                    while (offset < row.size) {
+                        val count = input.read(row, offset, row.size - offset)
+                        if (count <= 0) return null
+                        offset += count
+                    }
+                    for (x in 0 until width) {
+                        val r = row[x * components].toInt() and 255
+                        val g = if (gray) r else row[x * components + 1].toInt() and 255
+                        val b = if (gray) r else row[x * components + 2].toInt() and 255
+                        pixels[x] = (255 shl 24) or (r shl 16) or (g shl 8) or b
+                    }
+                    bitmap.setPixels(pixels, 0, width, 0, y, width, 1)
+                }
+                if (input.read() != -1) return null
+            }
+            bitmap.setHasAlpha(false)
+            completed = true
+            return bitmap
+        } finally { if (!completed) bitmap.recycle() }
+    }
+
     private fun optimizeImage(stream: COSStream, quality: Int, check: () -> Unit): ImageChange {
         val filter = singleFilter(stream)
         val supportedFilter = stream.filters == null || filter in listOf(COSName.DCT_DECODE, COSName.FLATE_DECODE)
@@ -258,10 +300,21 @@ object PdfCompressor {
         val height = stream.getInt(COSName.HEIGHT)
         if (!PdfCompressionPolicy.safeImageSize(width, height)) return ImageChange.None
 
-        // Use PDFBox's decoder, which understands Flate predictors, grayscale and
-        // JPEG decode parameters. It renders only the embedded image, not the page.
+        val gray = stream.getCOSName(COSName.COLORSPACE) == COSName.DEVICEGRAY
+        // Do not reinterpret custom decode arrays or nonstandard JPEG color transforms.
+        val decode = stream.getDictionaryObject(COSName.DECODE)
+        if (decode != null && (decode !is COSArray ||
+                !decode.toFloatArray().contentEquals(if (gray) floatArrayOf(0f, 1f) else floatArrayOf(0f, 1f, 0f, 1f, 0f, 1f)))) {
+            return ImageChange.None
+        }
+        if (filter == COSName.DCT_DECODE) {
+            val parameters = stream.getDictionaryObject(COSName.DECODE_PARMS)
+            if (parameters != null && (parameters !is COSDictionary || parameters.getInt("ColorTransform", -1) == 0)) {
+                return ImageChange.None
+            }
+        }
         val bitmap = try {
-            PDImageXObject(PDStream(stream), null).image
+            decodeOpaqueImage(stream, filter, width, height, gray, check)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
