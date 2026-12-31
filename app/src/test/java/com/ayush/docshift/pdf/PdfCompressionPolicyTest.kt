@@ -19,6 +19,13 @@ class PdfCompressionPolicyTest {
         assertFalse(PdfCompressionPolicy.isSmaller(501, 500))
     }
 
+    @Test fun onlyTargetModeStopsAtTheRequestedSize() {
+        assertTrue(PdfCompressionPolicy.needsMorePasses(1, null))
+        assertTrue(PdfCompressionPolicy.needsMorePasses(513, 512))
+        assertFalse(PdfCompressionPolicy.needsMorePasses(512, 512))
+        assertFalse(PdfCompressionPolicy.needsMorePasses(511, 512))
+    }
+
     @Test fun boundsImageMemoryWithoutOverflow() {
         assertTrue(PdfCompressionPolicy.safeImageSize(2000, 2000))
         assertFalse(PdfCompressionPolicy.safeImageSize(2001, 2000))

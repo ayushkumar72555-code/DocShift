@@ -55,9 +55,9 @@ internal fun validateReadable(
                             require(before.width == after.width && before.height == after.height) {
                                 "PDF page dimensions changed"
                             }
-                            val a = render(before, 256)
+                            val a = render(before, 1024)
                             try {
-                                val b = render(after, 256)
+                                val b = render(after, 1024)
                                 try {
                                     require(similarCompressionPixels(a, b, check)) { "PDF page appearance changed" }
                                 } finally { b.recycle() }

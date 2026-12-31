@@ -30,18 +30,19 @@ object PdfCompressor {
         ImagesOnly("Image optimized", "Very gentle JPEG compression; keeps original resolution.", listOf(95)),
         HighQuality("High quality", "Keeps images sharp; gentle JPEG recompression.", listOf(95, 90)),
         Balanced("Balanced", "Preserves text and vectors; moderately compresses JPEG images.", listOf(95, 90, 84)),
-        Maximum("Maximum compression", "Stronger JPEG compression may soften photos or scanned text.", listOf(95, 90, 84, 76))
+        Maximum("Maximum compression", "Stronger JPEG compression may soften photos or scanned text.", listOf(95, 90, 84, PdfCompressionPolicy.MIN_JPEG_QUALITY))
     }
 
     data class Result(
         val file: File,
         val original: File,
-        val targetBytes: Long,
+        val targetBytes: Long?,
         val pageCount: Int,
         val signed: Boolean,
         val optimizedImages: Boolean
     ) {
-        val targetMet: Boolean get() = file.length() <= targetBytes
+        val targetMet: Boolean get() = targetBytes?.let { file.length() <= it } == true
+        val requiresBestAcceptance: Boolean get() = targetBytes != null && !targetMet
         val unchanged: Boolean get() = file.length() == original.length()
     }
 
@@ -55,15 +56,33 @@ object PdfCompressor {
         }
     }
 
+    suspend fun compressByType(
+        context: Context,
+        pdfUri: Uri,
+        mode: CompressionMode,
+        outputDir: File,
+        onProgress: (Int, Int) -> Unit
+    ): Result = compress(context, pdfUri, outputDir, null, mode.qualities, onProgress)
+
     suspend fun compressToTarget(
         context: Context,
         pdfUri: Uri,
         targetKb: Int,
         outputDir: File,
-        mode: CompressionMode,
+        onProgress: (Int, Int) -> Unit
+    ): Result = compress(
+        context, pdfUri, outputDir, PdfCompressionPolicy.targetBytes(targetKb),
+        PdfCompressionPolicy.targetQualities, onProgress
+    )
+
+    private suspend fun compress(
+        context: Context,
+        pdfUri: Uri,
+        outputDir: File,
+        target: Long?,
+        qualities: List<Int>,
         onProgress: (Int, Int) -> Unit
     ): Result {
-        val target = PdfCompressionPolicy.targetBytes(targetKb)
         val job = coroutineContext[Job]
         val check: () -> Unit = { job?.ensureActive() }
         PDFBoxResourceLoader.init(context.applicationContext)
@@ -92,8 +111,8 @@ object PdfCompressor {
             validateReadable(source, pageCount, check)
             source.inputStream().use { input -> best.outputStream().use { copy(input, it, check) } }
             var optimizedImages = false
-            val passes = listOf<Int?>(null) + mode.qualities
-            if (best.length() > target && !signed) {
+            val passes = listOf<Int?>(null) + qualities
+            if (PdfCompressionPolicy.needsMorePasses(best.length(), target) && !signed) {
                 for ((index, quality) in passes.withIndex()) {
                     check()
                     val images = load(source, session).use { document ->
@@ -129,7 +148,7 @@ object PdfCompressor {
                     }
                     candidate.delete()
                     onProgress(index + 1, passes.size)
-                    if (best.length() <= target) break
+                    if (!PdfCompressionPolicy.needsMorePasses(best.length(), target)) break
                 }
             }
             check()

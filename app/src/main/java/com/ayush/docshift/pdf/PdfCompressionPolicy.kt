@@ -6,6 +6,11 @@ internal object PdfCompressionPolicy {
     const val MAX_IMAGE_PIXELS = 4_000_000L
     const val MIN_JPEG_QUALITY = 76
 
+    val targetQualities = listOf(95, 90, 84, MIN_JPEG_QUALITY)
+
+    fun needsMorePasses(bestBytes: Long, targetBytes: Long?): Boolean =
+        targetBytes == null || bestBytes > targetBytes
+
     fun targetBytes(kb: Int): Long {
         require(kb > 0) { "Target size must be greater than 0" }
         return kb.toLong() * 1024

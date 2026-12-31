@@ -76,8 +76,12 @@ class PdfCompressorTest {
         return file
     }
 
-    private suspend fun compress(file: File, kb: Int, mode: PdfCompressor.CompressionMode): PdfCompressor.Result =
-        PdfCompressor.compressToTarget(context, Uri.fromFile(file), kb, File(directory, "out"), mode) { _, _ -> }
+    private val outputDir get() = File(directory, "out")
+
+    private suspend fun compressToTarget(
+        file: File, kb: Int, onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): PdfCompressor.Result =
+        PdfCompressor.compressToTarget(context, Uri.fromFile(file), kb, outputDir, onProgress)
 
     private fun assertStructure(original: File, compressed: File) {
         PDDocument.load(original).use { before ->
@@ -102,9 +106,14 @@ class PdfCompressorTest {
     @Test fun losslessCompressionPreservesTextVectorsLinksAndInput() = runBlocking {
         val source = fixture()
         val originalBytes = source.readBytes()
-        val result = compress(source, 20, PdfCompressor.CompressionMode.Lossless)
+        val passes = mutableListOf<Pair<Int, Int>>()
+        val result = PdfCompressor.compressByType(
+            context, Uri.fromFile(source), PdfCompressor.CompressionMode.Lossless, outputDir
+        ) { pass, total -> passes += pass to total }
         assertTrue(result.file.length() < source.length())
-        assertTrue(result.targetMet)
+        assertEquals(listOf(1 to 1), passes)
+        assertNull(result.targetBytes)
+        assertFalse(result.requiresBestAcceptance)
         assertFalse(result.optimizedImages)
         assertStructure(source, result.file)
         assertArrayEquals(originalBytes, source.readBytes())
@@ -115,8 +124,11 @@ class PdfCompressorTest {
     @Test fun impossibleTargetReturnsBestReadableResultAndNeverUpsizes() = runBlocking {
         val source = fixture(true)
         val bytes = source.readBytes()
-        val result = compress(source, 1, PdfCompressor.CompressionMode.Maximum)
+        val passes = mutableListOf<Pair<Int, Int>>()
+        val result = compressToTarget(source, 1) { pass, total -> passes += pass to total }
+        assertEquals((1..5).map { it to 5 }, passes)
         assertFalse(result.targetMet)
+        assertTrue(result.requiresBestAcceptance)
         assertTrue(result.file.length() in 1..source.length())
         assertStructure(source, result.file)
         PDDocument.load(result.file).use { document ->
@@ -128,9 +140,56 @@ class PdfCompressorTest {
         assertArrayEquals(bytes, source.readBytes())
     }
 
+    @Test fun targetStopsAtFirstSafePassThatMeetsIt() = runBlocking {
+        val source = fixture(true)
+        val lossless = PdfCompressor.compressByType(
+            context, Uri.fromFile(source), PdfCompressor.CompressionMode.Lossless, outputDir
+        ) { _, _ -> }
+        val targetKb = ((lossless.file.length() + 1023) / 1024).toInt()
+        assertTrue(source.length() > targetKb * 1024L)
+        val passes = mutableListOf<Pair<Int, Int>>()
+        val result = compressToTarget(source, targetKb) { pass, total -> passes += pass to total }
+        assertEquals(listOf(1 to 5), passes)
+        assertTrue(result.targetMet)
+        assertFalse(result.requiresBestAcceptance)
+        assertFalse(result.optimizedImages)
+        assertStructure(source, result.file)
+    }
+
+    @Test fun typeRunsItsOwnPassesEvenWhenALargeTargetWouldAlreadyBeMet() = runBlocking {
+        val source = fixture(true)
+        assertTrue(compressToTarget(source, 2000).unchanged)
+        val passes = mutableListOf<Pair<Int, Int>>()
+        val result = PdfCompressor.compressByType(
+            context, Uri.fromFile(source), PdfCompressor.CompressionMode.ImagesOnly, outputDir
+        ) { pass, total -> passes += pass to total }
+        assertEquals(listOf(1 to 2, 2 to 2), passes)
+        assertNull(result.targetBytes)
+        assertFalse(result.requiresBestAcceptance)
+        assertTrue(result.file.length() < source.length())
+        assertStructure(source, result.file)
+    }
+
+    @Test fun renderValidationRejectsChangedPageContent() {
+        val source = fixture()
+        val candidate = File(directory, "changed_content.pdf")
+        PDDocument.load(source).use { document ->
+            PDPageContentStream(document, document.getPage(0)).use { content ->
+                content.addRect(0f, 0f, 300f, 300f)
+                content.fill()
+            }
+            document.save(candidate)
+        }
+
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            validateReadable(candidate, 2, {}, source)
+        }
+        assertEquals("PDF page appearance changed", error.message)
+    }
+
     @Test fun alreadyUnderTargetReturnsExactBytes() = runBlocking {
         val source = fixture()
-        val result = compress(source, 2000, PdfCompressor.CompressionMode.Maximum)
+        val result = compressToTarget(source, 2000) { _, _ -> fail("An already-met target needs no passes") }
         assertTrue(result.targetMet)
         assertTrue(result.unchanged)
         assertArrayEquals(source.readBytes(), result.file.readBytes())
